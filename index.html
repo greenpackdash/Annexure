@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Debit Note Rate Diff — MIS</title>
+<style>
+:root{--bg:#080b0f;--panel:#10151b;--panel2:#0d1318;--line:#26313b;--text:#f4f7f9;--muted:#9aa8b5;--green:#18a957;--green2:#0d7f3b;--warn:#eab84d;--danger:#e5586e}
+:root[data-theme="light"]{--bg:#f2f6f4;--panel:#ffffff;--panel2:#f7faf8;--line:#d7e2dc;--text:#14231b;--muted:#5d6f65;--green:#0d8a3b;--green2:#08702f;--warn:#a86f00;--danger:#c4314b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:13px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans Devanagari",Roboto,sans-serif}
+.hide{display:none!important}
+h2{font-size:14px;margin:0 0 14px}
+.sub{color:var(--muted);font-size:12px}
+label{display:block;font-size:11px;color:var(--muted);margin-bottom:5px;text-transform:uppercase;letter-spacing:.03em}
+input,select{width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--text);padding:9px 10px;border-radius:9px;font:inherit}
+input:focus,select:focus{outline:none;border-color:var(--green);box-shadow:0 0 0 3px rgba(42,185,106,.15)}
+input[type=checkbox]{width:auto}
+button{cursor:pointer;border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:9px;padding:8px 14px;font:600 13px inherit;font-family:inherit}
+button:hover{border-color:var(--green)}
+button:disabled{opacity:.5;cursor:not-allowed}
+.primary{background:linear-gradient(90deg,#08762f,#0d8a3b);border-color:#159447;color:#fff}
+.small{padding:5px 10px;font-size:12px}
+.danger{color:var(--danger)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.toolbar input,.toolbar select{width:auto;min-width:170px}
+.spacer{flex:1}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.stat b{display:block;font-size:21px}
+.stat span{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.scroll{overflow:auto;max-height:62vh}
+table.list{width:100%;border-collapse:collapse;font-size:12.5px}
+.list th{position:sticky;top:0;background:var(--panel);text-align:left;color:var(--muted);font-size:10.5px;text-transform:uppercase;padding:9px;border-bottom:1px solid var(--line);white-space:nowrap}
+.list td{padding:8px 9px;border-bottom:1px solid var(--line);white-space:nowrap}
+.list .num{text-align:right;font-variant-numeric:tabular-nums}
+.msg{margin-top:10px;min-height:18px;font-size:12px;white-space:pre-line}
+.ok{color:var(--green)}.err{color:var(--danger)}.warn{color:var(--warn)}
+.empty{text-align:center;color:var(--muted);padding:36px 0}
+
+/* login */
+#login{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(500px 420px at 8% 8%,rgba(124,58,237,.38),transparent 70%),radial-gradient(500px 420px at 94% 92%,rgba(124,58,237,.26),transparent 70%),#0a0912;color:#f5f3fa;overflow:auto}
+#net{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+.login-card{position:relative;width:min(380px,92vw);padding:34px 36px;border-radius:20px;background:rgba(20,16,32,.9);border:1px solid #30283f;box-shadow:0 30px 80px rgba(0,0,0,.5);text-align:center}
+.login-card label{text-align:left;color:#a9a2bb;margin-top:14px}
+.login-card input{background:#1b1727;border-color:#3a3350;color:#fff;padding:11px 13px}
+.login-card input:focus{border-color:#a78bfa;box-shadow:0 0 0 3px rgba(139,92,246,.2)}
+.login-card .primary{width:100%;margin-top:20px;padding:12px;background:linear-gradient(90deg,#8b5cf6,#6d28d9);border:0}
+.login-card h1{font-size:21px;margin:14px 0 4px}
+.badge{display:inline-block;font-size:11px;padding:4px 12px;border-radius:99px;border:1px solid rgba(63,208,160,.3);color:#bfead9}
+.badge:before{content:"●";color:#3fd0a0;margin-right:6px}
+.signature{position:fixed;right:16px;bottom:12px;font-size:11px;font-style:italic;color:#7d6fa8}
+.logo{max-height:56px;max-width:210px}
+.logo-text{font-weight:800;font-size:18px;color:var(--green);letter-spacing:.02em}
+
+/* shell */
+#top{position:fixed;inset:0 0 auto 0;height:68px;display:flex;align-items:center;gap:14px;padding:0 18px;background:var(--panel);border-bottom:1px solid var(--line);z-index:30}
+#top h1{font-size:16px;margin:0}
+#top select{width:auto}
+#side{position:fixed;left:0;top:68px;bottom:0;width:230px;background:var(--panel);border-right:1px solid var(--line);padding:10px;overflow:auto;z-index:20;transition:transform .2s}
+.grp{font-size:10px;letter-spacing:.1em;color:var(--muted);margin:14px 8px 6px}
+.nav{padding:10px 12px;border-radius:9px;cursor:pointer;margin-bottom:3px;color:var(--muted);font-weight:600;border:1px solid transparent}
+.nav:hover{background:var(--panel2);color:var(--text)}
+.nav.on{background:linear-gradient(90deg,#08762f,#0d8a3b);color:#fff;box-shadow:inset 3px 0 0 #42e584}
+main{margin-left:230px;padding:88px 22px 40px}
+#menu{display:none}
+body.nomenu #side{transform:translateX(-100%)}
+body.nomenu main{margin-left:0}
+body.nomenu #menu{display:block}
+@media(max-width:850px){
+  #menu{display:block}#side{transform:translateX(-100%)}#side.open{transform:none;box-shadow:10px 0 40px #0008}
+  main{margin-left:0;padding:82px 10px 30px}
+  #top .titles,#who,#top .logo-slot{display:none}
+  #top{gap:8px;padding:0 8px}
+}
+
+.drop{border:2px dashed var(--line);border-radius:14px;padding:38px 16px;text-align:center;cursor:pointer}
+.drop:hover,.drop.over{border-color:var(--green);background:rgba(24,169,87,.07)}
+
+/* annexure: always white paper, same layout as the Excel sheet */
+.paper-wrap{overflow:auto;background:#59626a;padding:14px;border-radius:12px}
+.paper{background:#fff;color:#000;width:1100px;margin:0 auto;padding:16px;font:11px/1.35 Calibri,Carlito,Arial,sans-serif}
+.paper table{width:100%;border-collapse:collapse;table-layout:fixed}
+.paper td,.paper th{border:1px solid #000;padding:2px 4px;text-align:center;overflow-wrap:anywhere;color:#000}
+.paper .title{font-size:16px;font-weight:700;letter-spacing:2px;padding:5px}
+.paper .l{text-align:left}
+.paper .b{font-weight:700}
+.paper .ids td{font-size:9.2px;padding:2px 1px}
+.paper .vert{writing-mode:vertical-rl;transform:rotate(180deg);font-weight:700}
+.paper .lines{margin-top:-1px}
+.paper .lines th{background:#e8efe9;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.paper .total td{font-weight:700}
+.paper .sign{border:1px solid #000;border-top:0;height:74px;display:flex;align-items:flex-end;justify-content:space-between;padding:6px 10px;font-weight:700;break-inside:avoid}
+#printarea{display:none}
+@media print{
+  @page{size:A4 landscape;margin:7mm}
+  body{background:#fff!important}
+  body>*{display:none!important}
+  body>#printarea{display:block!important}
+  .paper{width:100%;margin:0;padding:0;break-after:page}
+  .paper:last-child{break-after:auto}
+  .paper tr{break-inside:avoid}
+  .paper thead{display:table-header-group}
+}
+</style>
+</head>
+<body>
+
+<div id="login">
+  <canvas id="net"></canvas>
+  <div class="login-card">
+    <div class="logo-slot"></div>
+    <div style="margin-top:14px"><span class="badge">Secure channel</span></div>
+    <h1 data-i="appTitle">Debit Note Rate Diff — MIS</h1>
+    <div style="color:#a9a2bb">Sign in with your Greenpack MIS credentials</div>
+    <div id="setupBox" class="hide">
+      <label>Apps Script Web App URL</label>
+      <input id="apiUrl" placeholder="https://script.google.com/macros/s/…/exec">
+    </div>
+    <form id="loginForm">
+      <label>Username</label><input id="lu" autocomplete="username" required>
+      <label>Password</label><input id="lp" type="password" autocomplete="current-password" required>
+      <button class="primary" id="loginBtn">Sign In</button>
+    </form>
+    <div class="msg" id="loginMsg"></div>
+    <a href="#" id="changeUrl" style="color:#8f86a8;font-size:11px">Change server URL</a>
+  </div>
+  <div class="signature">© Designed By Tushar Bokefod</div>
+</div>
+
+<div id="app" class="hide">
+  <header id="top">
+    <button id="menu">☰</button>
+    <div class="logo-slot"></div>
+    <div class="titles"><h1 data-i="appTitle">Debit Note Rate Diff — MIS</h1><div class="sub">Import Excel · Auto Details · Annexure print</div></div>
+    <div class="spacer"></div>
+    <select id="lang" aria-label="Language"><option value="en">English</option><option value="mr">मराठी</option><option value="hi">हिन्दी</option></select>
+    <button id="theme" title="Light / dark">☀</button>
+    <span class="sub" id="who"></span>
+    <button class="small" id="refresh">⟳</button>
+    <button class="small" id="logout" data-i="logout">Log out</button>
+  </header>
+  <nav id="side"></nav>
+  <main>
+    <div class="msg" id="globalMsg"></div>
+
+    <section id="p-dashboard">
+      <div class="stats" id="stats"></div>
+      <div class="card"><h2>Plant wise</h2><div class="scroll" id="plantTable"></div></div>
+      <div class="card"><h2>Recent imports</h2><div class="scroll" id="logTable"></div></div>
+    </section>
+
+    <section id="p-import" class="hide">
+      <div class="card">
+        <h2 data-i="import">Excel Import</h2>
+        <div class="drop" id="drop">
+          <b>Drop your Excel file here or click to choose</b>
+          <div class="sub">Summery, Details and Address sheets are recognised automatically from their column headings</div>
+        </div>
+        <input type="file" id="file" accept=".xlsx,.xls,.xlsm,.xlsb,.csv" class="hide">
+        <div class="msg" id="importMsg"></div>
+      </div>
+      <div class="card hide" id="preview">
+        <h2>Check before saving</h2>
+        <div class="stats" id="pstats"></div>
+        <div id="pwarn" class="msg warn"></div>
+        <div class="scroll" id="ptable"></div>
+        <div class="toolbar" style="margin:14px 0 0"><button class="primary" id="saveImport">Save to Google Sheet</button><button id="cancelImport">Cancel</button></div>
+      </div>
+    </section>
+
+    <section id="p-notes" class="hide">
+      <div class="card">
+        <h2 data-i="notes">Debit Notes (Summery)</h2>
+        <div class="toolbar">
+          <input id="nq" placeholder="Search note, item, PO, invoice…">
+          <select id="nplant"></select>
+          <div class="spacer"></div>
+          <button class="primary" id="printSel" disabled>🖨 Print selected</button>
+        </div>
+        <div class="scroll" id="notesTable"></div>
+      </div>
+    </section>
+
+    <section id="p-details" class="hide">
+      <div class="card">
+        <h2 data-i="details">Details</h2>
+        <div class="toolbar"><input id="dq" placeholder="Search note, invoice, GRN…"><div class="spacer"></div><button id="csv">Download CSV</button></div>
+        <div class="scroll" id="detailsTable"></div>
+      </div>
+    </section>
+
+    <section id="p-annexure" class="hide">
+      <div class="card">
+        <div class="toolbar">
+          <div><label>Debit Note No.</label><input id="dnPick" list="dnList" placeholder="Type or select"><datalist id="dnList"></datalist></div>
+          <button id="prev">◀</button><button id="next">▶</button>
+          <div><label>Copy</label><select id="copy"><option>ORIGINAL FOR RECIPIENT</option><option>DUPLICATE FOR SUPPLIER</option><option>TRIPLICATE COPY</option></select></div>
+          <div><label>PO Amd No.</label><input id="amd"></div>
+          <div class="spacer"></div>
+          <button class="primary" id="printOne">🖨 Print / Save PDF</button>
+        </div>
+        <div class="paper-wrap" id="annexure"></div>
+      </div>
+    </section>
+
+    <section id="p-address" class="hide">
+      <div class="card"><h2 data-i="address">Plant Address Master</h2><div class="scroll" id="addrTable"></div></div>
+      <div class="card" id="addrFormCard"><h2>Add / Edit plant</h2><form id="addrForm"><div class="grid" id="addrFields"></div><br><button class="primary">Save plant</button></form></div>
+    </section>
+
+    <section id="p-settings" class="hide">
+      <div class="card admin"><h2>Company details printed on Annexure</h2><form id="setForm"><div class="grid" id="setFields"></div><br><button class="primary">Save</button></form></div>
+      <div class="card admin"><h2>Users</h2><div class="scroll" id="userTable"></div><br>
+        <form id="userForm" class="grid">
+          <div><label>Username</label><input name="username" required></div>
+          <div><label>Name</label><input name="name"></div>
+          <div><label>Role</label><select name="role"><option value="user">user (import + print)</option><option value="viewer">viewer (view + print)</option><option value="admin">admin</option></select></div>
+          <div><label>Password</label><input name="password" type="password" required minlength="6" autocomplete="new-password"></div>
+          <div style="align-self:end"><button class="primary">Create / Reset</button></div>
+        </form>
+      </div>
+      <div class="card"><h2>Change my password</h2><form id="pwForm" class="grid">
+        <div><label>Current password</label><input name="oldPassword" type="password" required autocomplete="current-password"></div>
+        <div><label>New password</label><input name="newPassword" type="password" required minlength="6" autocomplete="new-password"></div>
+        <div style="align-self:end"><button class="primary">Change</button></div>
+      </form></div>
+    </section>
+  </main>
+</div>
+
+<div id="printarea"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+/* Paste your /exec URL here so that nobody has to type it (optional). */
+const APPS_SCRIPT_URL = '';
+
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const N = v => Number(v) || 0;
+const money = v => N(v).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2});
+const qty = v => N(v).toLocaleString('en-IN', {maximumFractionDigits:3});
+const rate = v => N(v).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:4});
+const dmy = s => /^\d{4}-\d{2}-\d{2}$/.test(s) ? s.split('-').reverse().join('-') : String(s ?? '');
+const byDn = (a, b) => String(a).localeCompare(String(b), undefined, {numeric:true});
+const sum = (arr, i) => arr.reduce((t, r) => t + N(r[i]), 0);
+
+/* column positions (same order as Code.gs) */
+const S = {dn:0,date:1,item:2,desc:3,qty:4,unit:5,invRate:6,newRate:7,diff:8,basic:9,cgst:10,sgst:11,total:12,gst:13,po:14,line:15,hsn:16,plant:17,inv:18};
+const D = {dn:0,date:1,inv:2,invDate:3,grn:4,qty:5,diff:6,basic:7,cgst:8,sgst:9,igst:10,total:11};
+
+let session = null, notes = new Map(), linesBy = new Map(), addr = new Map(), settings = {}, logs = [];
+let current = '', pending = null, selected = new Set(), page = 'dashboard';
+
+/* ---------- server ---------- */
+const apiUrl = () => APPS_SCRIPT_URL || localStorage.getItem('dn_url') || '';
+async function api(action, body = {}) {
+  let r, j;
+  try {
+    r = await fetch(apiUrl(), {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify({action, token:session?.token, ...body})});
+    j = await r.json();
+  } catch (e) {
+    throw new Error('Cannot reach the server. Check the Web App URL, internet, and that access is set to "Anyone".');
+  }
+  if (j.error) {
+    if (j.error === 'SESSION_EXPIRED') { logout(); throw new Error('Session expired. Please sign in again.'); }
+    throw new Error(j.error);
+  }
+  return j;
+}
+const say = (id, text = '', cls = '') => { const e = $(id); e.textContent = text; e.className = 'msg ' + cls; };
+
+/* ---------- login ---------- */
+function showSetup() { $('setupBox').classList.toggle('hide', !!apiUrl()); $('changeUrl').classList.toggle('hide', !!APPS_SCRIPT_URL || !apiUrl()); }
+$('changeUrl').onclick = e => { e.preventDefault(); $('apiUrl').value = apiUrl(); localStorage.removeItem('dn_url'); showSetup(); };
+$('loginForm').onsubmit = async e => {
+  e.preventDefault();
+  if (!apiUrl()) {
+    const u = $('apiUrl').value.trim();
+    if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(u)) return say('loginMsg', 'Paste the Web App URL ending in /exec', 'err');
+    localStorage.setItem('dn_url', u);
+  }
+  $('loginBtn').disabled = true; say('loginMsg', 'Signing in…');
+  try {
+    session = await api('login', {username:$('lu').value, password:$('lp').value});
+    sessionStorage.setItem('dn_session', JSON.stringify(session));
+    $('lp').value = '';
+    await enter();
+    say('loginMsg');
+  } catch (err) { say('loginMsg', err.message, 'err'); }
+  $('loginBtn').disabled = false; showSetup();
+};
+function logout() {
+  session = null; sessionStorage.removeItem('dn_session');
+  notes.clear(); linesBy.clear(); selected.clear(); pending = null; current = '';
+  $('preview').classList.add('hide'); $('printarea').innerHTML = '';
+  $('app').classList.add('hide'); $('login').classList.remove('hide');
+}
+$('logout').onclick = logout;
+
+async function enter() {
+  await load();
+  $('login').classList.add('hide'); $('app').classList.remove('hide');
+  buildNav(); go('dashboard');
+}
+async function load() {
+  const j = await api('data');
+  session = {...session, ...j.user};
+  settings = j.settings; logs = j.log;
+  notes = new Map(j.summary.map(r => [String(r[0]), r]));
+  linesBy = new Map();
+  j.lines.forEach(r => { const k = String(r[0]); if (!linesBy.has(k)) linesBy.set(k, []); linesBy.get(k).push(r); });
+  addr = new Map(j.address.map(r => [String(r[0]), r]));
+  $('who').textContent = session.name + ' — ' + session.role;
+  if (!notes.has(current)) current = [...notes.keys()].sort(byDn)[0] || '';
+  $('amd').value = settings.poAmdNo || '';
+}
+$('refresh').onclick = async () => {
+  say('globalMsg', 'Refreshing…');
+  try { await load(); render(); say('globalMsg'); } catch (e) { say('globalMsg', e.message, 'err'); }
+};
+
+/* ---------- navigation, language, theme ---------- */
+const T = {
+  en:{appTitle:'Debit Note Rate Diff — MIS',dashboard:'Dashboard',import:'Excel Import',notes:'Debit Notes (Summery)',details:'Details',annexure:'Annexure',address:'Address Master',settings:'Settings',logout:'Log out'},
+  mr:{appTitle:'डेबिट नोट दर फरक — MIS',dashboard:'डॅशबोर्ड',import:'Excel आयात',notes:'डेबिट नोट्स (सारांश)',details:'तपशील',annexure:'अनेक्स्चर',address:'पत्ता यादी',settings:'सेटिंग्ज',logout:'लॉग आउट'},
+  hi:{appTitle:'डेबिट नोट दर अंतर — MIS',dashboard:'डैशबोर्ड',import:'Excel आयात',notes:'डेबिट नोट्स (सारांश)',details:'विवरण',annexure:'एनेक्सचर',address:'पता सूची',settings:'सेटिंग्स',logout:'लॉग आउट'}
+};
+const tr = k => (T[localStorage.getItem('dn_lang') || 'en'] || T.en)[k] || k;
+function applyLang() {
+  document.querySelectorAll('[data-i]').forEach(e => e.textContent = tr(e.dataset.i));
+  $('lang').value = localStorage.getItem('dn_lang') || 'en';
+}
+$('lang').onchange = e => { localStorage.setItem('dn_lang', e.target.value); applyLang(); };
+function setTheme(t) { document.documentElement.dataset.theme = t; localStorage.setItem('dn_theme', t); }
+$('theme').onclick = () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+
+function buildNav() {
+  const menu = [['','dashboard'],['ENTRY','import'],['DATA','notes'],['','details'],['PRINT','annexure'],['SETUP','address'],['','settings']];
+  $('side').innerHTML = menu.filter(m => !(m[1] === 'import' && session.role === 'viewer'))
+    .map(([g, p]) => (g ? `<div class="grp">${g}</div>` : '') + `<div class="nav" data-p="${p}" data-i="${p}">${p}</div>`).join('');
+  document.querySelectorAll('.admin').forEach(e => e.classList.toggle('hide', session.role !== 'admin'));
+  $('addrFormCard').classList.toggle('hide', session.role === 'viewer');
+  applyLang();
+}
+$('side').onclick = e => { const n = e.target.closest('.nav'); if (n) go(n.dataset.p); };
+$('menu').onclick = () => innerWidth > 850 ? document.body.classList.remove('nomenu') : $('side').classList.toggle('open');
+function go(p) {
+  page = p; say('globalMsg');
+  document.querySelectorAll('main section').forEach(s => s.classList.toggle('hide', s.id !== 'p-' + p));
+  document.querySelectorAll('.nav').forEach(n => n.classList.toggle('on', n.dataset.p === p));
+  $('side').classList.remove('open'); render(); scrollTo(0, 0);
+}
+function render() {
+  ({dashboard:renderDash, notes:renderNotes, details:renderDetails, annexure:renderAnnexure, address:renderAddress, settings:renderSettings}[page] || (() => {}))();
+}
+
+const table = (heads, rows, numCols = []) => rows.length
+  ? `<table class="list"><thead><tr>${heads.map((h, i) => `<th class="${numCols.includes(i) ? 'num' : ''}">${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((c, i) => `<td class="${numCols.includes(i) ? 'num' : ''}">${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`
+  : '<div class="empty">No data yet. Use Excel Import.</div>';
+const stat = (n, l) => `<div class="stat"><b>${n}</b><span>${l}</span></div>`;
+
+/* ---------- dashboard ---------- */
+function renderDash() {
+  const all = [...notes.values()];
+  $('stats').innerHTML = stat(all.length, 'Debit notes') + stat(qty([...linesBy.values()].reduce((t, l) => t + l.length, 0)), 'Invoice lines')
+    + stat(qty(sum(all, S.qty)), 'Total quantity') + stat('₹ ' + money(sum(all, S.basic)), 'Basic amount')
+    + stat('₹ ' + money(sum(all, S.cgst) + sum(all, S.sgst)), 'CGST + SGST') + stat('₹ ' + money(sum(all, S.total)), 'Total amount');
+  const g = {};
+  all.forEach(r => (g[r[S.plant] || '—'] ||= []).push(r));
+  $('plantTable').innerHTML = table(['Plant','Notes','Quantity','Basic','Total'],
+    Object.keys(g).sort().map(p => [esc(p), g[p].length, qty(sum(g[p], S.qty)), money(sum(g[p], S.basic)), money(sum(g[p], S.total))]), [1,2,3,4]);
+  $('logTable').innerHTML = table(['Time','User','File','Notes','Lines'], logs.map(r => r.map(esc)), [3,4]);
+}
+
+/* ---------- debit notes ---------- */
+function filteredNotes() {
+  const q = $('nq').value.trim().toLowerCase(), p = $('nplant').value;
+  return [...notes.values()].filter(r => (!p || r[S.plant] === p) && (!q ||
+    r.join(' ').toLowerCase().includes(q) || (linesBy.get(String(r[0])) || []).some(l => String(l[D.inv]).includes(q) || String(l[D.grn]).includes(q))))
+    .sort((a, b) => byDn(a[0], b[0]));
+}
+function renderNotes() {
+  const cur = $('nplant').value, plants = [...new Set([...notes.values()].map(r => r[S.plant]).filter(Boolean))].sort();
+  $('nplant').innerHTML = '<option value="">All plants</option>' + plants.map(p => `<option ${p === cur ? 'selected' : ''}>${esc(p)}</option>`).join('');
+  const list = filteredNotes(), admin = session.role === 'admin';
+  $('notesTable').innerHTML = table(['<input type="checkbox" id="all">','Debit Note','Date','Plant','Description','PO No.','Qty','Basic','Total',''],
+    list.map(r => { const id = esc(r[0]); return [
+      `<input type="checkbox" class="pick" value="${id}" ${selected.has(String(r[0])) ? 'checked' : ''}>`, id, dmy(r[S.date]), esc(r[S.plant]), esc(r[S.desc]), esc(r[S.po]),
+      qty(r[S.qty]), money(r[S.basic]), money(r[S.total]),
+      `<button class="small" data-open="${id}">Annexure</button>` + (admin ? ` <button class="small danger" data-del="${id}">Delete</button>` : '')]; }), [6,7,8]);
+  updateSel();
+}
+function updateSel() { $('printSel').disabled = !selected.size; $('printSel').textContent = `🖨 Print selected (${selected.size})`; }
+$('nq').oninput = renderNotes;
+$('nplant').onchange = renderNotes;
+$('notesTable').onclick = async e => {
+  const t = e.target;
+  if (t.id === 'all') { filteredNotes().forEach(r => t.checked ? selected.add(String(r[0])) : selected.delete(String(r[0]))); renderNotes(); $('all') && ($('all').checked = t.checked); }
+  else if (t.classList.contains('pick')) { t.checked ? selected.add(t.value) : selected.delete(t.value); updateSel(); }
+  else if (t.dataset.open) { current = t.dataset.open; go('annexure'); }
+  else if (t.dataset.del && confirm(`Delete ${t.dataset.del} and all its lines?`)) {
+    try { await api('deleteNote', {dn:t.dataset.del}); selected.delete(t.dataset.del); await load(); renderNotes(); }
+    catch (err) { say('globalMsg', err.message, 'err'); }
+  }
+};
+$('printSel').onclick = () => print_([...selected].filter(d => notes.has(d)).sort(byDn));
+
+/* ---------- details ---------- */
+function filteredLines() {
+  const q = $('dq').value.trim().toLowerCase();
+  return [...linesBy.keys()].sort(byDn).flatMap(k => linesBy.get(k)).filter(r => !q || r.join(' ').toLowerCase().includes(q));
+}
+const DHEAD = ['Debit Note','Date','Inv. No.','Inv. Date','GRN No.','Quantity','Diff.','Basic Amount','CGST','SGST','IGST','Total Amount'];
+function renderDetails() {
+  const all = filteredLines(), shown = all.slice(0, 500);
+  $('detailsTable').innerHTML = table(DHEAD, shown.map(r => [esc(r[0]), dmy(r[1]), esc(r[2]), dmy(r[3]), esc(r[4]), qty(r[5]), rate(r[6]), money(r[7]), money(r[8]), money(r[9]), money(r[10]), money(r[11])]), [5,6,7,8,9,10,11])
+    + (all.length > shown.length ? `<div class="sub" style="padding:10px">Showing 500 of ${all.length}. Search to narrow down; CSV downloads all.</div>` : '');
+}
+$('dq').oninput = renderDetails;
+$('csv').onclick = () => {
+  const cell = v => { let s = String(v ?? ''); if (/^[=+\-@]/.test(s) && isNaN(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\ufeff' + [DHEAD, ...filteredLines()].map(r => r.map(cell).join(',')).join('\r\n')], {type:'text/csv'}));
+  a.download = 'Details.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+
+/* ---------- annexure ---------- */
+function annexureHTML(dn) {
+  const h = notes.get(dn), lines = linesBy.get(dn) || [];
+  if (!h) return '';
+  const a = addr.get(String(h[S.plant])) || [], s = settings;
+  const state = g => esc(String(g || '').slice(0, 2));
+  const x = v => esc(v || '');
+  const row = l => `<td>${esc(l[D.dn])}</td><td>${dmy(l[D.date])}</td><td>${esc(l[D.inv])}</td><td>${dmy(l[D.invDate])}</td><td>${esc(l[D.grn])}</td>
+    <td>${N(l[D.qty])}</td><td>${rate(l[D.diff])}</td><td>${money(l[D.basic])}</td><td>${money(l[D.cgst])}</td><td>${money(l[D.sgst])}</td><td>${money(l[D.igst])}</td><td>${money(l[D.total])}</td>`;
+  const cols = w => `<colgroup>${w.map(v => `<col style="width:${v}%">`).join('')}</colgroup>`;
+  const widths = [6,11,8.5,8.5,8,9.5,6,6,8.5,7,7,6,8];
+  return `<div class="paper">
+  <table>${cols(widths)}
+    <tr><td colspan="13" class="title">D E B I T - N O T E ( RATE DIFF ) DETAIL SHEET</td></tr>
+    <tr class="b"><td colspan="4">Name &amp; Address of The Supplier</td><td colspan="4">Sold To (Billed To) Name &amp; Address</td><td colspan="4">Ship to - Name and Address</td><td rowspan="7"><span class="vert">${esc($('copy').value)}</span></td></tr>
+    <tr class="b"><td colspan="4">${x(s.supplierName)}</td><td colspan="4">${x(a[5])}</td><td colspan="4">${x(a[1])}</td></tr>
+    <tr><td colspan="4">${x(s.supplierAddr1)}</td><td colspan="4">${x(a[6])}</td><td colspan="4">${x(a[2])}</td></tr>
+    <tr><td colspan="4">${x(s.supplierAddr2)}</td><td colspan="4">${x(a[7])}</td><td colspan="4">${x(a[3])}</td></tr>
+    <tr><td colspan="4">${x(s.supplierAddr3)}</td><td colspan="4"></td><td colspan="4"></td></tr>
+    <tr class="b ids"><td colspan="2">GSTIN NO: ${x(s.supplierGstin)}</td><td>STATE CODE</td><td>${state(s.supplierGstin)}</td>
+      <td>GSTIN NO</td><td>${x(s.buyerGstin)}</td><td>STATE CODE</td><td>${state(s.buyerGstin)}</td>
+      <td>GSTIN NO</td><td>${x(a[4])}</td><td>STATE CODE</td><td>${state(a[4])}</td></tr>
+    <tr class="ids"><td colspan="2">CIN NO. ${x(s.supplierCin)}</td><td colspan="2">PAN NO.: ${x(s.supplierPan)}</td>
+      <td>CIN NO.</td><td>${x(s.buyerCin)}</td><td colspan="2">PAN NO.: ${x(s.buyerPan)}</td>
+      <td colspan="2">CIN NO.</td><td>PAN NO.</td><td>${x(a[8])}</td></tr>
+    <tr class="b"><td>${x(h[S.plant])}</td><td colspan="12"></td></tr>
+    <tr class="b"><td>PO Number:</td><td>${x(h[S.po])}</td><td>PO Line Item:</td><td>${x(h[S.line])}</td><td>Material Code:</td><td>${x(h[S.item])}</td><td>Material Des</td><td colspan="2">${x(h[S.desc])}</td><td>PO Amd No.</td><td>${x($('amd').value)}</td><td>HSN CODE:</td><td>${x(h[S.hsn])}</td></tr>
+  </table>
+  <table class="lines">${cols(widths)}
+    <thead><tr><th>Sr No</th><th>Debit Note No</th><th>Note Date</th><th>Original Invoice Ref</th><th>Original Inv. Date</th><th>GRN No</th><th>QTY</th><th>Rate Diff</th><th>Basic Amount</th><th>CGST</th><th>SGST</th><th>IGST</th><th>Total Supp Bill</th></tr></thead>
+    <tbody>${lines.map((l, i) => `<tr><td>${i + 1}</td>${row(l)}</tr>`).join('')}
+      <tr class="total"><td colspan="6">Total</td><td>${+sum(lines, D.qty).toFixed(3)}</td><td></td><td>${money(sum(lines, D.basic))}</td><td>${money(sum(lines, D.cgst))}</td><td>${money(sum(lines, D.sgst))}</td><td>${money(sum(lines, D.igst))}</td><td>${money(sum(lines, D.total))}</td></tr>
+    </tbody>
+  </table>
+  <div class="sign"><span>AUTHORISED SIGNATORY</span><span>For ${x(s.supplierName)}</span></div>
+  </div>`;
+}
+function renderAnnexure() {
+  const keys = [...notes.keys()].sort(byDn);
+  $('dnList').innerHTML = keys.map(k => `<option value="${esc(k)}">`).join('');
+  $('dnPick').value = current;
+  const missing = current && !addr.has(String(notes.get(current)?.[S.plant]));
+  say('globalMsg', missing ? 'Address for this plant is missing. Add it in Address Master.' : '', 'warn');
+  $('annexure').innerHTML = annexureHTML(current) || '<div class="paper">No debit note to show. Import your Excel file first.</div>';
+  fitPaper();
+}
+/* shrink the sheet on screen so the whole width is visible (print is not affected) */
+function fitPaper() {
+  const el = $('annexure').firstElementChild;
+  if (el && $('annexure').clientWidth) el.style.zoom = Math.max(.55, Math.min(1, ($('annexure').clientWidth - 28) / 1100));
+}
+window.addEventListener('resize', fitPaper);
+$('dnPick').onfocus = e => e.target.value = '';
+$('dnPick').onblur = e => e.target.value = current;
+$('dnPick').oninput = e => { const v = e.target.value.trim(); if (notes.has(v)) { current = v; e.target.blur(); renderAnnexure(); } };
+const step = d => { const k = [...notes.keys()].sort(byDn); if (!k.length) return; current = k[(k.indexOf(current) + d + k.length) % k.length]; renderAnnexure(); };
+$('prev').onclick = () => step(-1);
+$('next').onclick = () => step(1);
+$('copy').onchange = renderAnnexure;
+$('amd').oninput = renderAnnexure;
+
+function print_(ids) {
+  if (!ids.length) return;
+  $('printarea').innerHTML = ids.map(annexureHTML).join('');
+  window.print();
+}
+$('printOne').onclick = () => print_([current].filter(Boolean));
+window.addEventListener('beforeprint', () => { if (!$('printarea').innerHTML && session && current) $('printarea').innerHTML = annexureHTML(current); });
+window.addEventListener('afterprint', () => $('printarea').innerHTML = '');
+
+/* ---------- Excel import: auto recognition ---------- */
+const key = v => String(v ?? '').toLowerCase().replace(/%/g, 'pct').replace(/[^a-z0-9]/g, '');
+const ALIAS = {
+  dn:['debitnote','debitnoteno','debitnotenumber','dnno'], date:['date','notedate','debitnotedate'],
+  inv:['invno','invoiceno','invoicenumber','originalinvoiceref'], invDate:['invdate','invoicedate','originalinvdate'],
+  grn:['grnno','grn','grnnumber'], qty:['quantity','qty'], diff:['diff','ratediff','difference'],
+  basic:['basicamount','basic','baicamount'], cgst:['cgst'], sgst:['sgst'], igst:['igst'], total:['totalamount','total','totalsuppbill'],
+  item:['itemcode','materialcode'], desc:['description','materialdes','materialdescription'], unit:['unit','uom'],
+  invRate:['invrate','invoicerate','oldrate'], newRate:['newrate','revisedrate'], gst:['gstpct','gstrate'],
+  po:['pono','ponumber'], line:['lineitem','polineitem','poline'],
+  hsn:['hsncode','hsn','debitrowcount'], plant:['plant','plantcode'],
+  party:['partyname'], a1:['address1'], a2:['address2'], gstno:['gstno','gstin'], billTo:['billto'], pan:['panno','pan']
+};
+function mapHeader(row) {
+  const m = {};
+  Array.from(row, key).forEach((k, i) => {
+    if (!k) return;
+    if (k === 'date') { const f = m.date === undefined ? 'date' : 'invDate'; m[f] ??= i; return; }
+    if (k === 'address1') { m[m.a1 === undefined ? 'a1' : 'b1'] ??= i; return; }
+    if (k === 'address2') { m[m.a2 === undefined ? 'a2' : 'b2'] ??= i; return; }
+    for (const f in ALIAS) if (ALIAS[f].includes(k)) { m[f] ??= i; break; }
+  });
+  return m;
+}
+function sheetType(m) {
+  const has = (...f) => f.every(x => m[x] !== undefined);
+  if (has('plant','party')) return 'address';
+  if (has('dn','inv','grn','qty')) return 'lines';
+  if (has('dn','qty') && (m.po !== undefined || m.item !== undefined)) return 'summary';
+  return '';
+}
+const text = v => String(v ?? '').trim();
+function num(v) {
+  if (v === '' || v === null || v === undefined) return '';
+  const n = Number(String(v).replace(/[,₹\s]/g, ''));
+  return Number.isFinite(n) ? n : '';
+}
+function date(v, date1904) {
+  if (typeof v === 'number' && v > 20000 && v < 80000) return new Date(Math.round((v - 25569 + (date1904 ? 1462 : 0)) * 864e5)).toISOString().slice(0, 10);
+  const s = text(v), m = s.match(/^(\d{1,2})[-./](\d{1,2})[-./](\d{2}|\d{4})$/);
+  if (m) return `${m[3].length === 2 ? '20' + m[3] : m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;
+  return s;
+}
+
+function parseWorkbook(wb) {
+  const d1904 = !!wb.Workbook?.WBProps?.date1904;
+  const sumM = new Map(), lineM = new Map(), addrM = new Map(), found = [], badRows = [];
+  wb.SheetNames.forEach(name => {
+    if (/annexure/i.test(name)) return;           // Annexure is output, never input
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], {header:1, raw:true, defval:'', blankrows:true});
+    let hi = -1, m, type = '';
+    for (let i = 0; i < Math.min(rows.length, 30) && !type; i++) { m = mapHeader(rows[i]); type = sheetType(m); if (type) hi = i; }
+    if (!type) return;
+    let count = 0;
+    rows.slice(hi + 1).forEach((r, idx) => {
+      const g = f => m[f] === undefined ? '' : r[m[f]];
+      if (type === 'address') {
+        const p = text(g('plant'));
+        if (p && text(g('party'))) { addrM.set(p, [p, text(g('party')), text(g('a1')), text(g('a2')), text(g('gstno')), text(g('billTo')), text(g('b1')), text(g('b2')), text(g('pan'))]); count++; }
+        return;
+      }
+      const dn = text(g('dn'));
+      if (!dn || /total/i.test(dn)) return;
+      if (/^#/.test(dn) || r.some(c => /^#(N\/A|REF!|VALUE!|DIV\/0!|NAME\?)$/.test(text(c)))) { badRows.push(`${name} row ${hi + idx + 2}`); }
+      const q = num(g('qty'));
+      if (q === '') { badRows.push(`${name} row ${hi + idx + 2} (no quantity)`); return; }
+      let diff = num(g('diff'));
+      if (diff === '' && num(g('newRate')) !== '' && num(g('invRate')) !== '') diff = +(num(g('newRate')) - num(g('invRate'))).toFixed(4);
+      let basic = num(g('basic')); if (basic === '') basic = +(q * N(diff)).toFixed(4);
+      const gst = num(g('gst')), g_ = gst === '' ? 5 : (gst < 1 ? gst * 100 : gst);
+      let igst = num(g('igst')); if (igst === '') igst = 0;
+      let cgst = num(g('cgst')); if (cgst === '') cgst = igst ? 0 : +(basic * g_ / 200).toFixed(4);
+      let sgst = num(g('sgst')); if (sgst === '') sgst = igst ? 0 : +(basic * g_ / 200).toFixed(4);
+      let total = num(g('total')); if (total === '') total = +(basic + cgst + sgst + igst).toFixed(4);
+      if (type === 'lines') {
+        if (!lineM.has(dn)) lineM.set(dn, []);
+        lineM.get(dn).push([dn, date(g('date'), d1904), text(g('inv')), date(g('invDate'), d1904), text(g('grn')), q, diff, basic, cgst, sgst, igst, total]);
+      } else {
+        sumM.set(dn, [dn, date(g('date'), d1904), text(g('item')), text(g('desc')), q, text(g('unit')), num(g('invRate')), num(g('newRate')), diff, basic, cgst, sgst, total, g_, text(g('po')), text(g('line')), text(g('hsn')), text(g('plant')), text(g('inv'))]);
+      }
+      count++;
+    });
+    found.push(`${name} → ${type === 'lines' ? 'Details' : type === 'summary' ? 'Summery' : 'Address'} (${count} rows)`);
+  });
+  return {sumM, lineM, addrM, found, badRows};
+}
+
+function buildImport(p) {
+  const ids = [...new Set([...p.sumM.keys(), ...p.lineM.keys()])].sort(byDn);
+  const warns = [], list = [];
+  ids.forEach(dn => {
+    const lines = p.lineM.get(dn) || [];
+    let h = p.sumM.get(dn) || notes.get(dn) || null;
+    if (!p.sumM.has(dn) && lines.length) {            // Details only: work out the summary row
+      h = h ? [...h] : [dn, lines[0][D.date], '', '', 0, '', '', '', lines[0][D.diff], 0, 0, 0, 0, 5, '', '', '', '', ''];
+      h[S.qty] = +sum(lines, D.qty).toFixed(3); h[S.basic] = +sum(lines, D.basic).toFixed(4);
+      h[S.cgst] = +sum(lines, D.cgst).toFixed(4); h[S.sgst] = +sum(lines, D.sgst).toFixed(4); h[S.total] = +sum(lines, D.total).toFixed(4);
+    }
+    const issues = [];
+    if (!lines.length && !linesBy.has(dn)) issues.push('no invoice lines');
+    if (!h[S.plant] || !h[S.po]) issues.push('plant / PO missing');
+    else if (!p.addrM.has(String(h[S.plant])) && !addr.has(String(h[S.plant]))) issues.push('no address for plant ' + h[S.plant]);
+    const use = lines.length ? lines : linesBy.get(dn) || [];
+    if (use.length && (Math.abs(sum(use, D.qty) - N(h[S.qty])) > 0.01 || Math.abs(sum(use, D.total) - N(h[S.total])) > 1)) issues.push('Details total ≠ Summery total');
+    const seen = new Set(use.map(l => [l[D.inv], l[D.grn], l[D.qty], l[D.diff]].join('|')));
+    if (seen.size < use.length) issues.push((use.length - seen.size) + ' repeated line(s)');
+    if (issues.length) warns.push(`${dn}: ${issues.join(', ')}`);
+    list.push({dn, summary:h, lines, isNew:!notes.has(dn), issues});
+  });
+  return {list, warns};
+}
+
+async function handleFile(f) {
+  if (!f) return;
+  pending = null; $('preview').classList.add('hide');
+  if (!window.XLSX) return say('importMsg', 'Excel reader did not load. Check your internet and refresh the page.', 'err');
+  say('importMsg', 'Reading ' + f.name + ' …');
+  await new Promise(r => setTimeout(r, 40));
+  try {
+    const p = parseWorkbook(XLSX.read(await f.arrayBuffer(), {type:'array'}));
+    const {list, warns} = buildImport(p);
+    if (!list.length && !p.addrM.size) throw new Error('No Summery / Details / Address table found. Keep the column headings (Debit Note, Inv. No., GRN No., Quantity …).');
+    pending = {file:f.name, list, address:[...p.addrM.values()]};
+    say('importMsg', 'Recognised:\n' + p.found.join('\n'), 'ok');
+    const nl = list.reduce((t, n) => t + n.lines.length, 0);
+    $('pstats').innerHTML = stat(list.filter(n => n.isNew).length, 'New notes') + stat(list.filter(n => !n.isNew).length, 'Will be replaced') + stat(nl, 'Invoice lines') + stat(p.addrM.size, 'Addresses');
+    const all = [...(p.badRows.length ? ['Check these Excel rows: ' + p.badRows.slice(0, 10).join(', ')] : []), ...warns];
+    $('pwarn').textContent = all.length ? '⚠ Please check:\n' + all.slice(0, 15).join('\n') + (all.length > 15 ? `\n… and ${all.length - 15} more (see Status column)` : '') : '';
+    $('ptable').innerHTML = table(['Debit Note','Plant','Lines','Qty','Total','Status'], list.map(n => [esc(n.dn), esc(n.summary[S.plant]), n.lines.length, qty(n.summary[S.qty]), money(n.summary[S.total]),
+      n.issues.length ? `<span class="warn">${esc(n.issues.join(', '))}</span>` : `<span class="ok">${n.isNew ? 'New' : 'Replace'}</span>`]), [2,3,4]);
+    $('preview').classList.remove('hide');
+  } catch (e) { say('importMsg', e.message, 'err'); }
+}
+
+$('drop').onclick = () => $('file').click();
+$('file').onchange = e => { handleFile(e.target.files[0]); e.target.value = ''; };
+['dragover','dragleave','drop'].forEach(ev => $('drop').addEventListener(ev, e => {
+  e.preventDefault(); $('drop').classList.toggle('over', ev === 'dragover');
+  if (ev === 'drop') handleFile(e.dataTransfer.files[0]);
+}));
+['dragover','drop'].forEach(ev => window.addEventListener(ev, e => e.preventDefault()));
+$('cancelImport').onclick = () => { pending = null; $('preview').classList.add('hide'); say('importMsg'); };
+$('saveImport').onclick = async () => {
+  if (!pending) return;
+  const job = pending, batches = [[]]; let size = 0;
+  job.list.forEach(n => {
+    if (size && size + n.lines.length > 2000) { batches.push([]); size = 0; }
+    batches.at(-1).push({dn:n.dn, summary:n.summary, lines:n.lines}); size += n.lines.length + 1;
+  });
+  $('saveImport').disabled = $('cancelImport').disabled = true;
+  let done = 0;
+  try {
+    for (let i = 0; i < batches.length; i++) {
+      say('importMsg', `Saving part ${i + 1} of ${batches.length}… please keep this page open`);
+      await api('import', {file:job.file, notes:batches[i], address:i ? [] : job.address});
+      done += batches[i].length;
+    }
+    pending = null; $('preview').classList.add('hide');
+    await load();
+    if (job.list.length) current = job.list[0].dn;
+    say('importMsg', `✔ Saved ${done} debit notes. Details and Annexure are updated.`, 'ok');
+  } catch (e) {
+    say('importMsg', `${e.message}\n${done} of ${job.list.length} notes confirmed saved. Press Save again; nothing will be doubled.`, 'err');
+  }
+  $('saveImport').disabled = $('cancelImport').disabled = false;
+};
+
+/* ---------- address, settings, users ---------- */
+const AF = ['Plant Code','Party Name (Ship to)','Ship Address-1','Ship Address-2','Ship GST No.','Bill To','Bill Address-1','Bill Address-2','PAN No.'];
+$('addrFields').innerHTML = AF.map((l, i) => `<div><label>${l}</label><input id="af${i}" ${i < 2 ? 'required' : ''}></div>`).join('');
+function renderAddress() {
+  const list = [...addr.values()];
+  $('addrTable').innerHTML = table(['Plant','Ship to','Address','GST No.','Bill to',''], list.map(r => [esc(r[0]), esc(r[1]), esc(r[2] + ' ' + r[3]), esc(r[4]), esc(r[5]),
+    session.role === 'viewer' ? '' : `<button class="small" data-edit="${esc(r[0])}">Edit</button>`]));
+}
+$('addrTable').onclick = e => {
+  const id = e.target.dataset.edit; if (!id) return;
+  addr.get(id).forEach((v, i) => $('af' + i).value = v);
+  $('addrFormCard').scrollIntoView({behavior:'smooth'});
+};
+async function submit(form, fn, okText) {
+  const b = form.querySelector('button'); b.disabled = true; say('globalMsg', 'Saving…');
+  try { await fn(); say('globalMsg', okText, 'ok'); } catch (e) { say('globalMsg', e.message, 'err'); }
+  b.disabled = false; scrollTo({top:0, behavior:'smooth'});
+}
+$('addrForm').onsubmit = e => { e.preventDefault(); submit(e.target, async () => {
+  await api('saveAddress', {rows:[AF.map((_, i) => $('af' + i).value.trim())]});
+  e.target.reset(); await load(); renderAddress();
+}, 'Plant saved'); };
+
+const SF = {supplierName:'Supplier name',supplierAddr1:'Address line 1',supplierAddr2:'Address line 2',supplierAddr3:'Address line 3',supplierGstin:'Supplier GSTIN',supplierPan:'Supplier PAN',supplierCin:'Supplier CIN',buyerGstin:'Sold-to GSTIN',buyerCin:'Sold-to CIN',buyerPan:'Sold-to PAN',poAmdNo:'Default PO Amd No.'};
+async function renderSettings() {
+  $('setFields').innerHTML = Object.entries(SF).map(([k, l]) => `<div><label>${l}</label><input name="${k}" value="${esc(settings[k])}"></div>`).join('');
+  if (session.role === 'admin') try { showUsers((await api('users')).users); } catch (e) { say('globalMsg', e.message, 'err'); }
+}
+function showUsers(u) {
+  $('userTable').innerHTML = table(['Username','Name','Role',''], u.map(x => [esc(x.username), esc(x.name), esc(x.role),
+    x.username === 'admin' || x.username === session.username ? '' : `<button class="small danger" data-user="${esc(x.username)}">Delete</button>`]));
+}
+$('userTable').onclick = async e => {
+  const u = e.target.dataset.user;
+  if (u && confirm(`Delete user ${u}?`)) try { showUsers((await api('deleteUser', {username:u})).users); } catch (err) { say('globalMsg', err.message, 'err'); }
+};
+const formData = f => Object.fromEntries(new FormData(f));
+$('setForm').onsubmit = e => { e.preventDefault(); submit(e.target, async () => { const s = formData(e.target); await api('saveSettings', {settings:s}); Object.assign(settings, s); $('amd').value = s.poAmdNo; }, 'Saved'); };
+$('userForm').onsubmit = e => { e.preventDefault(); submit(e.target, async () => { showUsers((await api('saveUser', formData(e.target))).users); e.target.reset(); }, 'User saved'); };
+$('pwForm').onsubmit = e => { e.preventDefault(); submit(e.target, async () => { await api('changePassword', formData(e.target)); e.target.reset(); }, 'Password changed'); };
+
+/* ---------- start ---------- */
+document.querySelectorAll('.logo-slot').forEach(slot => {
+  const img = new Image(); img.className = 'logo'; img.alt = 'Greenpack';
+  img.onerror = () => slot.innerHTML = '<span class="logo-text">GREENPACK</span>';
+  img.src = 'greenpack-logo.png'; slot.appendChild(img);
+});
+(function network() {
+  const c = $('net'), x = c.getContext('2d');
+  const p = Array.from({length:42}, () => ({x:Math.random(), y:Math.random(), a:(Math.random() - .5) / 5000, b:(Math.random() - .5) / 5000}));
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  (function draw() {
+    if (!$('login').classList.contains('hide')) {
+      const w = c.width = c.clientWidth, h = c.height = c.clientHeight;
+      p.forEach((n, i) => {
+        if (!still) { n.x = (n.x + n.a + 1) % 1; n.y = (n.y + n.b + 1) % 1; }
+        x.fillStyle = 'rgba(180,165,240,.7)'; x.beginPath(); x.arc(n.x * w, n.y * h, 1.8, 0, 7); x.fill();
+        p.slice(i + 1).forEach(m => {
+          const d = Math.hypot((n.x - m.x) * w, (n.y - m.y) * h);
+          if (d < 160) { x.strokeStyle = `rgba(150,135,210,${(1 - d / 160) * .3})`; x.beginPath(); x.moveTo(n.x * w, n.y * h); x.lineTo(m.x * w, m.y * h); x.stroke(); }
+        });
+      });
+    }
+    requestAnimationFrame(draw);
+  })();
+})();
+setTheme(localStorage.getItem('dn_theme') || 'dark');
+applyLang();
+showSetup();
+try { session = JSON.parse(sessionStorage.getItem('dn_session')); } catch (e) {}
+if (session && apiUrl()) enter().catch(e => say('loginMsg', e.message, 'err'));
+</script>
+</body>
+</html>
