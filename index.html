@@ -79,6 +79,66 @@ body.nomenu #menu{display:block}
 .drop{border:2px dashed var(--line);border-radius:14px;padding:38px 16px;text-align:center;cursor:pointer}
 .drop:hover,.drop.over{border-color:var(--green);background:rgba(24,169,87,.07)}
 
+/* ===== same look as the dispatch MIS ===== */
+:root[data-theme="dark"]{color-scheme:dark;--bg:#08070d;--panel:#0f0e16;--panel2:#12111a;--line:#24212e;--top:#10151b;--side:#0b1215}
+:root[data-theme="light"]{color-scheme:light;--top:#fff;--side:#fff}
+*{scrollbar-width:thin}
+/* no blinking text cursor outside input boxes */
+body{caret-color:transparent}
+#app{-webkit-user-select:none;user-select:none}
+#app input,#app td,#app .paper{-webkit-user-select:text;user-select:text}
+input{caret-color:var(--text)}
+#login input{caret-color:#fff}
+#top{height:66px;background:var(--top)}
+.logo-box{background:#fff;padding:0;border-radius:2px;display:block;width:141px;height:44px;object-fit:contain}
+#top h1{font-size:18px;font-weight:800}
+.pill{display:inline-flex;align-items:center;min-height:34px;padding:0 13px;border-radius:99px;font-size:11px;white-space:nowrap}
+#who{border:1px solid #6d3fc0;background:rgba(124,58,237,.14)}
+#conn{border:1px solid rgba(24,169,87,.45);color:var(--green)}
+#conn:before{content:"●";margin-right:6px}
+#conn.bad{border-color:var(--danger);color:var(--danger)}
+#theme{border-radius:50%;width:34px;height:34px;padding:0}
+#side{top:66px;background:var(--side);padding:0;display:flex;flex-direction:column;width:237px;overflow:hidden}
+main{margin-left:237px;padding-top:92px}
+.side-head{padding:12px;border-bottom:1px solid rgba(26,75,62,.55)}
+.side-head button,.nav,.side-foot div{display:flex;align-items:center;gap:11px}
+#navList{flex:1;overflow:auto;padding:4px 8px}
+.grp{font-weight:700;margin:14px 8px 5px}
+.nav{height:40px;padding:0 11px;margin:2px 0;font-weight:500;font-size:12.5px;color:var(--text)}
+.side-foot{border-top:1px solid var(--line);padding:8px}
+.side-foot div{padding:10px 11px;cursor:pointer;border-radius:9px}
+.side-foot div:hover{background:var(--panel2)}
+#side svg{width:16px;height:16px;flex:none}
+body.nomenu #side{transform:none;width:64px}
+body.nomenu main{margin-left:64px}
+body.nomenu #menu{display:none}
+body.nomenu #side span,body.nomenu .grp{display:none}
+body.nomenu .side-head button,body.nomenu .nav{justify-content:center;padding:0;height:40px;width:100%}
+.stats{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
+.stat{display:flex;flex-direction:column;min-height:100px}
+.stat span{order:-1;margin-bottom:10px}
+.stat b{font-size:23px;overflow-wrap:anywhere}
+.stat small{color:var(--muted);margin-top:4px}
+.range{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.range input,.range select{width:auto;min-width:170px}
+.charts{display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-bottom:16px}
+.charts .card{margin:0;min-width:0}
+.chart{position:relative;height:280px}
+@media(max-width:1000px){.charts{grid-template-columns:1fr}}
+@media(max-width:850px){
+  #menu{display:block}
+  #side,body.nomenu #side{transform:translateX(-100%);width:237px}
+  #side.open{transform:none}
+  main,body.nomenu main{margin-left:0}
+  body.nomenu #side span,body.nomenu .grp{display:inline}
+  #conn,#top #logout{display:none}
+}
+
+.stats{grid-template-columns:repeat(auto-fill,minmax(185px,1fr))}
+.stat b{font-size:21px;white-space:nowrap}
+#notesTable th,#notesTable td{padding-left:5px;padding-right:5px}
+#globalMsg:empty{display:none}
+
 /* annexure: always white paper, same layout as the Excel sheet */
 .paper-wrap{overflow:auto;background:#59626a;padding:14px;border-radius:12px}
 .paper{background:#fff;color:#000;width:1100px;margin:0 auto;padding:16px;font:11px/1.35 Calibri,Carlito,Arial,sans-serif}
@@ -111,7 +171,7 @@ body.nomenu #menu{display:block}
 <div id="login">
   <canvas id="net"></canvas>
   <div class="login-card">
-    <div class="logo-slot"></div>
+    <div class="logo-slot" style="display:flex;justify-content:center"></div>
     <div style="margin-top:14px"><span class="badge">Secure channel</span></div>
     <h1 data-i="appTitle">Debit Note Rate Diff — MIS</h1>
     <div style="color:#a9a2bb">Sign in with your Greenpack MIS credentials</div>
@@ -138,7 +198,8 @@ body.nomenu #menu{display:block}
     <div class="spacer"></div>
     <select id="lang" aria-label="Language"><option value="en">English</option><option value="mr">मराठी</option><option value="hi">हिन्दी</option></select>
     <button id="theme" title="Light / dark">☀</button>
-    <span class="sub" id="who"></span>
+    <span class="pill" id="who"></span>
+    <span class="pill" id="conn">Connecting…</span>
     <button class="small" id="refresh">⟳</button>
     <button class="small" id="logout" data-i="logout">Log out</button>
   </header>
@@ -147,7 +208,17 @@ body.nomenu #menu{display:block}
     <div class="msg" id="globalMsg"></div>
 
     <section id="p-dashboard">
+      <div class="card range">
+        <div><label>Dashboard date range (debit note date)</label><select id="range"><option value="all">All Time</option><option value="month">This Month</option><option value="last">Last Month</option><option value="year">This Year</option><option value="custom">Custom</option></select></div>
+        <div class="custom hide"><label>From</label><input type="date" id="rFrom"></div>
+        <div class="custom hide"><label>To</label><input type="date" id="rTo"></div>
+        <div class="sub" id="rangeText"></div>
+      </div>
       <div class="stats" id="stats"></div>
+      <div class="charts">
+        <div class="card"><h2>Monthly Amount Trend (original invoice month)</h2><div class="chart"><canvas id="trend"></canvas></div></div>
+        <div class="card"><h2>Plant wise Amount</h2><div class="chart"><canvas id="donut"></canvas></div></div>
+      </div>
       <div class="card"><h2>Plant wise</h2><div class="scroll" id="plantTable"></div></div>
       <div class="card"><h2>Recent imports</h2><div class="scroll" id="logTable"></div></div>
     </section>
@@ -177,9 +248,12 @@ body.nomenu #menu{display:block}
         <div class="toolbar">
           <input id="nq" placeholder="Search note, item, PO, invoice…">
           <select id="nplant"></select>
+          <span class="sub">Note date</span><input type="date" id="nFrom" title="From date"><input type="date" id="nTo" title="To date">
           <div class="spacer"></div>
+          <button class="danger admin" id="delSel" disabled>Delete selected (0)</button>
           <button class="primary" id="printSel" disabled>🖨 Print selected</button>
         </div>
+        <div class="msg" id="undoBar"></div>
         <div class="scroll" id="notesTable"></div>
       </div>
     </section>
@@ -211,6 +285,10 @@ body.nomenu #menu{display:block}
       <div class="card" id="addrFormCard"><h2>Add / Edit plant</h2><form id="addrForm"><div class="grid" id="addrFields"></div><br><button class="primary">Save plant</button></form></div>
     </section>
 
+    <section id="p-trash" class="hide">
+      <div class="card"><h2>Recycle Bin</h2><div class="sub" style="margin-bottom:12px">Deleted debit notes stay here until you restore them.</div><div class="msg" id="trashMsg"></div><div class="scroll" id="trashTable"></div></div>
+    </section>
+
     <section id="p-settings" class="hide">
       <div class="card admin"><h2>Company details printed on Annexure</h2><form id="setForm"><div class="grid" id="setFields"></div><br><button class="primary">Save</button></form></div>
       <div class="card admin"><h2>Users</h2><div class="scroll" id="userTable"></div><br>
@@ -234,9 +312,11 @@ body.nomenu #menu{display:block}
 <div id="printarea"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.383.0/dist/umd/lucide.min.js"></script>
 <script>
 /* Paste your /exec URL here so that nobody has to type it (optional). */
-const APPS_SCRIPT_URL = '';
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzADzPX9mxP1GJehrKLfrOcvPwKpp5Kv9SPwlEuHPp6UEN8EQ5XhrfZeLW6LJSjsJ4SUw/exec';
 
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -252,7 +332,7 @@ const sum = (arr, i) => arr.reduce((t, r) => t + N(r[i]), 0);
 const S = {dn:0,date:1,item:2,desc:3,qty:4,unit:5,invRate:6,newRate:7,diff:8,basic:9,cgst:10,sgst:11,total:12,gst:13,po:14,line:15,hsn:16,plant:17,inv:18};
 const D = {dn:0,date:1,inv:2,invDate:3,grn:4,qty:5,diff:6,basic:7,cgst:8,sgst:9,igst:10,total:11};
 
-let session = null, notes = new Map(), linesBy = new Map(), addr = new Map(), settings = {}, logs = [];
+let session = null, notes = new Map(), linesBy = new Map(), addr = new Map(), settings = {}, logs = [], trash = [], charts = {};
 let current = '', pending = null, selected = new Set(), page = 'dashboard';
 
 /* ---------- server ---------- */
@@ -295,7 +375,7 @@ $('loginForm').onsubmit = async e => {
 };
 function logout() {
   session = null; sessionStorage.removeItem('dn_session');
-  notes.clear(); linesBy.clear(); selected.clear(); pending = null; current = '';
+  notes.clear(); linesBy.clear(); selected.clear(); trash = []; say('undoBar'); say('trashMsg'); pending = null; current = '';
   $('preview').classList.add('hide'); $('printarea').innerHTML = '';
   $('app').classList.add('hide'); $('login').classList.remove('hide');
 }
@@ -306,15 +386,22 @@ async function enter() {
   $('login').classList.add('hide'); $('app').classList.remove('hide');
   buildNav(); go('dashboard');
 }
+function connected(ok) {
+  $('conn').classList.toggle('bad', !ok);
+  $('conn').textContent = ok ? `Live — connected · ${notes.size} notes` : 'Not connected';
+}
 async function load() {
-  const j = await api('data');
+  let j;
+  try { j = await api('data'); } catch (e) { connected(false); throw e; }
   session = {...session, ...j.user};
-  settings = j.settings; logs = j.log;
+  settings = j.settings; logs = j.log; trash = j.trash || [];
+  [...selected].forEach(d => { if (!j.summary.some(r => String(r[0]) === d)) selected.delete(d); });
   notes = new Map(j.summary.map(r => [String(r[0]), r]));
   linesBy = new Map();
   j.lines.forEach(r => { const k = String(r[0]); if (!linesBy.has(k)) linesBy.set(k, []); linesBy.get(k).push(r); });
   addr = new Map(j.address.map(r => [String(r[0]), r]));
-  $('who').textContent = session.name + ' — ' + session.role;
+  $('who').textContent = session.name + ' · ' + session.role;
+  connected(true);
   if (!notes.has(current)) current = [...notes.keys()].sort(byDn)[0] || '';
   $('amd').value = settings.poAmdNo || '';
 }
@@ -325,9 +412,9 @@ $('refresh').onclick = async () => {
 
 /* ---------- navigation, language, theme ---------- */
 const T = {
-  en:{appTitle:'Debit Note Rate Diff — MIS',dashboard:'Dashboard',import:'Excel Import',notes:'Debit Notes (Summery)',details:'Details',annexure:'Annexure',address:'Address Master',settings:'Settings',logout:'Log out'},
-  mr:{appTitle:'डेबिट नोट दर फरक — MIS',dashboard:'डॅशबोर्ड',import:'Excel आयात',notes:'डेबिट नोट्स (सारांश)',details:'तपशील',annexure:'अनेक्स्चर',address:'पत्ता यादी',settings:'सेटिंग्ज',logout:'लॉग आउट'},
-  hi:{appTitle:'डेबिट नोट दर अंतर — MIS',dashboard:'डैशबोर्ड',import:'Excel आयात',notes:'डेबिट नोट्स (सारांश)',details:'विवरण',annexure:'एनेक्सचर',address:'पता सूची',settings:'सेटिंग्स',logout:'लॉग आउट'}
+  en:{trash:'Recycle Bin',appTitle:'Debit Note Rate Diff — MIS',dashboard:'Dashboard',import:'Excel Import',notes:'Debit Notes (Summery)',details:'Details',annexure:'Annexure',address:'Address Master',settings:'Settings',logout:'Log out'},
+  mr:{trash:'रीसायकल बिन',appTitle:'डेबिट नोट दर फरक — MIS',dashboard:'डॅशबोर्ड',import:'Excel आयात',notes:'डेबिट नोट्स (सारांश)',details:'तपशील',annexure:'अनेक्स्चर',address:'पत्ता यादी',settings:'सेटिंग्ज',logout:'लॉग आउट'},
+  hi:{trash:'रीसायकल बिन',appTitle:'डेबिट नोट दर अंतर — MIS',dashboard:'डैशबोर्ड',import:'Excel आयात',notes:'डेबिट नोट्स (सारांश)',details:'विवरण',annexure:'एनेक्सचर',address:'पता सूची',settings:'सेटिंग्स',logout:'लॉग आउट'}
 };
 const tr = k => (T[localStorage.getItem('dn_lang') || 'en'] || T.en)[k] || k;
 function applyLang() {
@@ -335,51 +422,92 @@ function applyLang() {
   $('lang').value = localStorage.getItem('dn_lang') || 'en';
 }
 $('lang').onchange = e => { localStorage.setItem('dn_lang', e.target.value); applyLang(); };
-function setTheme(t) { document.documentElement.dataset.theme = t; localStorage.setItem('dn_theme', t); }
+function setTheme(t) { document.documentElement.dataset.theme = t; localStorage.setItem('dn_theme', t); if (session && page === 'dashboard' && notes.size) renderDash(); }
 $('theme').onclick = () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
 
 function buildNav() {
-  const menu = [['','dashboard'],['ENTRY','import'],['DATA','notes'],['','details'],['PRINT','annexure'],['SETUP','address'],['','settings']];
-  $('side').innerHTML = menu.filter(m => !(m[1] === 'import' && session.role === 'viewer'))
-    .map(([g, p]) => (g ? `<div class="grp">${g}</div>` : '') + `<div class="nav" data-p="${p}" data-i="${p}">${p}</div>`).join('');
+  const menu = [['','dashboard','layout-dashboard'],['ENTRY','import','file-spreadsheet'],['DATA','notes','list'],['','details','table'],['','trash','trash-2'],['PRINT','annexure','printer'],['SETUP','address','map-pin'],['','settings','settings']];
+  $('side').innerHTML = '<div class="side-head"><button type="button" id="collapse"><i data-lucide="panel-left-close"></i><span>MENU</span></button></div><div id="navList">'
+    + menu.filter(m => !(m[1] === 'import' && session.role === 'viewer') && !(m[1] === 'trash' && session.role !== 'admin'))
+      .map(([g, p, icon]) => (g ? `<div class="grp">${g}</div>` : '') + `<div class="nav" data-p="${p}" title="${tr(p)}"><i data-lucide="${icon}"></i><span data-i="${p}">${p}</span></div>`).join('')
+    + '</div><div class="side-foot"><div id="sideOut"><i data-lucide="log-out"></i><span data-i="logout">Log out</span></div></div>';
+  window.lucide?.createIcons();
   document.querySelectorAll('.admin').forEach(e => e.classList.toggle('hide', session.role !== 'admin'));
   $('addrFormCard').classList.toggle('hide', session.role === 'viewer');
   applyLang();
 }
-$('side').onclick = e => { const n = e.target.closest('.nav'); if (n) go(n.dataset.p); };
-$('menu').onclick = () => innerWidth > 850 ? document.body.classList.remove('nomenu') : $('side').classList.toggle('open');
+$('side').onclick = e => {
+  if (e.target.closest('#collapse')) { if (innerWidth > 850) document.body.classList.toggle('nomenu'); else $('side').classList.remove('open'); setTimeout(() => Object.values(charts).forEach(c => c.resize()), 250); return; }
+  if (e.target.closest('#sideOut')) return logout();
+  const n = e.target.closest('.nav'); if (n) go(n.dataset.p);
+};
+$('menu').onclick = () => $('side').classList.toggle('open');
 function go(p) {
-  page = p; say('globalMsg');
+  page = p; say('globalMsg'); say('undoBar'); say('trashMsg');
   document.querySelectorAll('main section').forEach(s => s.classList.toggle('hide', s.id !== 'p-' + p));
   document.querySelectorAll('.nav').forEach(n => n.classList.toggle('on', n.dataset.p === p));
   $('side').classList.remove('open'); render(); scrollTo(0, 0);
 }
 function render() {
-  ({dashboard:renderDash, notes:renderNotes, details:renderDetails, annexure:renderAnnexure, address:renderAddress, settings:renderSettings}[page] || (() => {}))();
+  ({dashboard:renderDash, notes:renderNotes, details:renderDetails, annexure:renderAnnexure, address:renderAddress, settings:renderSettings, trash:renderTrash}[page] || (() => {}))();
 }
 
 const table = (heads, rows, numCols = []) => rows.length
   ? `<table class="list"><thead><tr>${heads.map((h, i) => `<th class="${numCols.includes(i) ? 'num' : ''}">${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((c, i) => `<td class="${numCols.includes(i) ? 'num' : ''}">${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`
   : '<div class="empty">No data yet. Use Excel Import.</div>';
-const stat = (n, l) => `<div class="stat"><b>${n}</b><span>${l}</span></div>`;
+const stat = (n, l, s = '') => `<div class="stat"><b>${n}</b><span>${l}</span>${s ? `<small>${s}</small>` : ''}</div>`;
 
 /* ---------- dashboard ---------- */
+const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+function dashRange() {
+  const v = $('range').value, t = new Date(), y = t.getFullYear(), m = t.getMonth();
+  if (v === 'month') return [iso(new Date(y, m, 1)), iso(t)];
+  if (v === 'last') return [iso(new Date(y, m - 1, 1)), iso(new Date(y, m, 0))];
+  if (v === 'year') return [iso(new Date(y, 0, 1)), iso(new Date(y, 11, 31))];
+  if (v === 'custom') return [$('rFrom').value, $('rTo').value];
+  return ['', ''];
+}
+const inDates = (d, from, to) => (!from || d >= from) && (!to || d <= to);
+['range','rFrom','rTo'].forEach(id => $(id).onchange = () => {
+  document.querySelectorAll('.custom').forEach(e => e.classList.toggle('hide', $('range').value !== 'custom'));
+  renderDash();
+});
+function chart(id, config) {
+  charts[id]?.destroy();
+  if (window.Chart) charts[id] = new Chart($(id), config);
+}
 function renderDash() {
-  const all = [...notes.values()];
-  $('stats').innerHTML = stat(all.length, 'Debit notes') + stat(qty([...linesBy.values()].reduce((t, l) => t + l.length, 0)), 'Invoice lines')
+  const [from, to] = dashRange();
+  const all = [...notes.values()].filter(r => inDates(r[S.date], from, to));
+  const lines = all.flatMap(r => linesBy.get(String(r[0])) || []);
+  $('rangeText').textContent = from || to ? `Showing ${dmy(from) || 'start'} to ${dmy(to) || 'today'}` : 'Showing all debit notes';
+  $('stats').innerHTML = stat(qty(all.length), 'Debit notes', 'in selected period') + stat(qty(lines.length), 'Invoice lines')
     + stat(qty(sum(all, S.qty)), 'Total quantity') + stat('₹ ' + money(sum(all, S.basic)), 'Basic amount')
-    + stat('₹ ' + money(sum(all, S.cgst) + sum(all, S.sgst)), 'CGST + SGST') + stat('₹ ' + money(sum(all, S.total)), 'Total amount');
+    + stat('₹ ' + money(sum(all, S.cgst) + sum(all, S.sgst)), 'CGST + SGST') + stat('₹ ' + money(sum(all, S.total)), 'Total amount', 'including GST')
+    + stat(new Set(all.map(r => r[S.plant]).filter(Boolean)).size, 'Plants');
   const g = {};
   all.forEach(r => (g[r[S.plant] || '—'] ||= []).push(r));
   $('plantTable').innerHTML = table(['Plant','Notes','Quantity','Basic','Total'],
     Object.keys(g).sort().map(p => [esc(p), g[p].length, qty(sum(g[p], S.qty)), money(sum(g[p], S.basic)), money(sum(g[p], S.total))]), [1,2,3,4]);
   $('logTable').innerHTML = table(['Time','User','File','Notes','Lines'], logs.map(r => r.map(esc)), [3,4]);
+
+  const color = getComputedStyle(document.documentElement).getPropertyValue('--muted').trim();
+  const months = {};
+  lines.forEach(l => { const k = String(l[D.invDate]).slice(0, 7); if (/^\d{4}-\d{2}$/.test(k)) months[k] = (months[k] || 0) + N(l[D.total]); });
+  const keys = Object.keys(months).sort();
+  const base = {responsive:true, maintainAspectRatio:false, plugins:{legend:{labels:{color}}}};
+  chart('trend', {type:'line', data:{labels:keys.map(k => new Date(k + '-01T00:00:00').toLocaleString('en-IN', {month:'short', year:'2-digit'})),
+    datasets:[{label:'Total amount (₹)', data:keys.map(k => +months[k].toFixed(2)), borderColor:'#10b981', backgroundColor:'rgba(16,185,129,.15)', fill:true, tension:.3}]},
+    options:{...base, scales:{x:{ticks:{color}, grid:{color:'rgba(128,128,128,.15)'}}, y:{ticks:{color}, grid:{color:'rgba(128,128,128,.15)'}}}}});
+  const top = Object.keys(g).map(p => [p, +sum(g[p], S.total).toFixed(2)]).sort((a, b) => b[1] - a[1]);
+  chart('donut', {type:'doughnut', data:{labels:top.map(t => t[0]), datasets:[{data:top.map(t => t[1]), backgroundColor:['#10b981','#3b82f6','#f59e0b','#ef4444','#8b5cf6','#14b8a6','#eab308','#64748b','#ec4899','#84cc16']}]},
+    options:{...base, plugins:{legend:{position:'bottom', labels:{color, boxWidth:12}}}}});
 }
 
 /* ---------- debit notes ---------- */
 function filteredNotes() {
   const q = $('nq').value.trim().toLowerCase(), p = $('nplant').value;
-  return [...notes.values()].filter(r => (!p || r[S.plant] === p) && (!q ||
+  return [...notes.values()].filter(r => inDates(r[S.date], $('nFrom').value, $('nTo').value) && (!p || r[S.plant] === p) && (!q ||
     r.join(' ').toLowerCase().includes(q) || (linesBy.get(String(r[0])) || []).some(l => String(l[D.inv]).includes(q) || String(l[D.grn]).includes(q))))
     .sort((a, b) => byDn(a[0], b[0]));
 }
@@ -394,19 +522,59 @@ function renderNotes() {
       `<button class="small" data-open="${id}">Annexure</button>` + (admin ? ` <button class="small danger" data-del="${id}">Delete</button>` : '')]; }), [6,7,8]);
   updateSel();
 }
-function updateSel() { $('printSel').disabled = !selected.size; $('printSel').textContent = `🖨 Print selected (${selected.size})`; }
+function updateSel() {
+  $('printSel').disabled = $('delSel').disabled = !selected.size;
+  $('printSel').textContent = `🖨 Print selected (${selected.size})`;
+  $('delSel').textContent = `Delete selected (${selected.size})`;
+  const list = filteredNotes(), all = $('all');
+  if (all) all.checked = list.length > 0 && list.every(r => selected.has(String(r[0])));
+}
+$('nFrom').onchange = $('nTo').onchange = renderNotes;
 $('nq').oninput = renderNotes;
 $('nplant').onchange = renderNotes;
 $('notesTable').onclick = async e => {
   const t = e.target;
-  if (t.id === 'all') { filteredNotes().forEach(r => t.checked ? selected.add(String(r[0])) : selected.delete(String(r[0]))); renderNotes(); $('all') && ($('all').checked = t.checked); }
+  if (t.id === 'all') { filteredNotes().forEach(r => t.checked ? selected.add(String(r[0])) : selected.delete(String(r[0]))); renderNotes(); }
   else if (t.classList.contains('pick')) { t.checked ? selected.add(t.value) : selected.delete(t.value); updateSel(); }
   else if (t.dataset.open) { current = t.dataset.open; go('annexure'); }
-  else if (t.dataset.del && confirm(`Delete ${t.dataset.del} and all its lines?`)) {
-    try { await api('deleteNote', {dn:t.dataset.del}); selected.delete(t.dataset.del); await load(); renderNotes(); }
-    catch (err) { say('globalMsg', err.message, 'err'); }
-  }
+  else if (t.dataset.del) deleteNotes([t.dataset.del]);
 };
+$('delSel').onclick = () => deleteNotes([...selected]);
+
+async function deleteNotes(dns) {
+  const shown = new Set(filteredNotes().map(r => String(r[0]))), hidden = dns.filter(d => !shown.has(d)).length;
+  const lines = dns.reduce((t, d) => t + (linesBy.get(d)?.length || 0), 0);
+  if (!dns.length || !confirm(`Delete ${dns.length} debit note(s) with ${lines} invoice line(s)?`
+    + (hidden ? `\n\n${hidden} of them are NOT visible with the current search / filter.` : '')
+    + '\n\nYou can restore them from the Recycle Bin.')) return;
+  $('delSel').disabled = true; say('undoBar', 'Deleting… please wait');
+  try {
+    const r = await api('deleteNotes', {dns});
+    dns.forEach(d => selected.delete(d));
+    await load(); renderNotes();
+    say('undoBar', `${r.notes} debit note(s) moved to Recycle Bin.  `, 'ok');
+    const b = document.createElement('button'); b.className = 'small'; b.textContent = '↶ Undo';
+    b.onclick = () => restore(r.batch, 'undoBar', b);
+    $('undoBar').appendChild(b);
+  } catch (e) { say('undoBar', e.message, 'err'); updateSel(); }
+}
+async function restore(batch, msgId, button) {
+  button.disabled = true;
+  try {
+    const r = await api('restore', {batch});
+    await load(); render();
+    say(msgId, `✔ ${r.restored} debit note(s) restored.`
+      + (r.skipped.length ? `\n${r.skipped.length} not restored because a newer copy already exists: ${r.skipped.slice(0, 8).join(', ')}` : ''), r.skipped.length ? 'warn' : 'ok');
+  } catch (e) { say(msgId, e.message, 'err'); button.disabled = false; }
+}
+function renderTrash() {
+  $('trashTable').innerHTML = trash.length
+    ? table(['Deleted at','By','Notes','Lines','Debit notes',''], trash.map(b => [esc(b.time), esc(b.user), b.notes.length, b.lines,
+        esc(b.notes.slice(0, 4).join(', ')) + (b.notes.length > 4 ? ` … +${b.notes.length - 4}` : ''),
+        `<button class="small" data-batch="${esc(b.batch)}">↶ Restore</button>`]), [2,3])
+    : '<div class="empty">Recycle Bin is empty.</div>';
+}
+$('trashTable').onclick = e => { const id = e.target.dataset.batch; if (id) restore(id, 'trashMsg', e.target); };
 $('printSel').onclick = () => print_([...selected].filter(d => notes.has(d)).sort(byDn));
 
 /* ---------- details ---------- */
@@ -707,9 +875,10 @@ $('userForm').onsubmit = e => { e.preventDefault(); submit(e.target, async () =>
 $('pwForm').onsubmit = e => { e.preventDefault(); submit(e.target, async () => { await api('changePassword', formData(e.target)); e.target.reset(); }, 'Password changed'); };
 
 /* ---------- start ---------- */
+const LOGO = 'data:image/png;base64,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';
 document.querySelectorAll('.logo-slot').forEach(slot => {
-  const img = new Image(); img.className = 'logo'; img.alt = 'Greenpack';
-  img.onerror = () => slot.innerHTML = '<span class="logo-text">GREENPACK</span>';
+  const img = new Image(); img.className = 'logo-box'; img.alt = 'Greenpack';
+  img.onerror = () => { img.onerror = null; img.src = LOGO; };
   img.src = 'greenpack-logo.png'; slot.appendChild(img);
 });
 (function network() {
