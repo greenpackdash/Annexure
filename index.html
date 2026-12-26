@@ -906,5 +906,6 @@ showSetup();
 try { session = JSON.parse(sessionStorage.getItem('dn_session')); } catch (e) {}
 if (session && apiUrl()) enter().catch(e => say('loginMsg', e.message, 'err'));
 </script>
+<script src="auto.js"></script>
 </body>
 </html>
