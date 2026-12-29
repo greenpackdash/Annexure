@@ -10,62 +10,111 @@ const R = {key:0,party:1,item:2,desc:3,po:4,line:5,plant:6,old:7,neu:8,oldWef:9,
 let sales = new Map(), salesFiles = [], result = null, db = null, sel = new Set();
 
 document.getElementById('p-ratechange').innerHTML = `
-<div class="card">
-  <h2>1 · Party rate changes (WEF)</h2>
-  <div class="sub" style="margin-bottom:12px">Add a rate as <b>Pending</b> while you wait. When the party confirms, tick it and press <b>Mark confirmed</b>. Notes are made only for confirmed rates.</div>
-  <form id="rcForm" class="grid">
-    <div><label>Party</label><input name="party" required value="Bajaj Auto Ltd."></div>
-    <div><label>Item code</label><input name="item" required></div>
-    <div><label>Description</label><input name="desc"></div>
-    <div><label>PO No. (blank = all)</label><input name="po"></div>
-    <div><label>PO line (blank = all)</label><input name="line"></div>
-    <div><label>Plant (blank = all)</label><input name="plant"></div>
-    <div><label>Old rate</label><input name="old" type="number" step="0.0001" min="0" required></div>
-    <div><label>New rate</label><input name="neu" type="number" step="0.0001" min="0" required></div>
-    <div><label>Old rate WEF</label><input name="oldWef" type="date"></div>
-    <div><label>New rate WEF</label><input name="wef" type="date" required></div>
-    <div><label>Status</label><select name="status"><option>Pending</option><option>Confirmed</option></select></div>
-    <div><label>Amendment No.</label><input name="amd"></div>
-    <div style="align-self:end"><button class="primary">Save rate</button></div>
-  </form>
-  <div class="toolbar" style="margin-top:16px">
-    <button id="rcUpload">⬆ Upload rates (Bajaj PDF or Excel)</button>
-    <button id="rcTemplate">Excel template</button>
+<style>
+  #p-ratechange .steps{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+  #p-ratechange .steps button{flex:1;min-width:150px;padding:14px;font-size:15px;text-align:left}
+  #p-ratechange .steps button.on{outline:2px solid #16a34a;font-weight:700}
+  #p-ratechange h2{font-size:21px;margin-bottom:6px}
+  #p-ratechange .big{font-size:16px;padding:13px 22px}
+  #p-ratechange .eg{border-left:4px solid #16a34a;padding:10px 14px;margin:12px 0 18px;line-height:1.7}
+  #p-ratechange details{margin:12px 0}#p-ratechange summary{cursor:pointer;padding:6px 0}
+  #p-ratechange .res{border:1px solid rgba(128,128,128,.3);border-radius:10px;padding:10px 14px;margin:8px 0;line-height:1.7}
+  #p-ratechange .res summary{font-size:15px}
+  #p-ratechange .nav2{display:flex;justify-content:space-between;margin-top:18px}
+</style>
+<div class="steps">
+  <button data-step="1">① New rate<br><small>What did the party change?</small></button>
+  <button data-step="2">② Your bills<br><small>Upload GRN / sales files</small></button>
+  <button data-step="3">③ Party confirmed?<br><small>Yes or not yet</small></button>
+  <button data-step="4">④ Result<br><small>Debit / credit and annexure</small></button>
+</div>
+
+<div class="card wz" data-s="1">
+  <h2>What rate did the party change?</h2>
+  <div class="eg"><b>Example:</b> you billed 1,000 boxes at ₹10. Later the party changes the rate from 1 April.<br>
+    New rate ₹12 → party pays you 1,000 × ₹2 = ₹2,000 + GST (<b>Debit note</b>)<br>
+    New rate ₹9 → you give back 1,000 × ₹1 = ₹1,000 + GST (<b>Credit note</b>)</div>
+  <div class="toolbar">
+    <button class="primary big" id="rcUpload">⬆ Upload party's PDF or Excel</button>
+    <button id="rcTemplate">Get blank Excel</button>
     <input type="file" id="rcFile" accept=".pdf,.xlsx,.xls,.csv" class="hide">
-    <div class="spacer"></div>
-    <input id="rcQ" placeholder="Search item, PO, amendment…">
-    <select id="rcStatus"><option value="">All</option><option>Pending</option><option>Confirmed</option></select>
-    <input type="date" id="rcConfDate" title="Confirmation date">
-    <button class="primary" id="rcConfirm">Mark confirmed (0)</button>
+  </div>
+  <div class="sub" style="margin:14px 0 8px">Or type one item:</div>
+  <form id="rcForm">
+    <div class="grid">
+      <div><label>Item code</label><input name="item" required></div>
+      <div><label>Old rate ₹</label><input name="old" type="number" step="0.0001" min="0" required></div>
+      <div><label>New rate ₹</label><input name="neu" type="number" step="0.0001" min="0" required></div>
+      <div><label>New rate starts from</label><input name="wef" type="date" required></div>
+    </div>
+    <details><summary>More details (not compulsory)</summary><div class="grid">
+      <div><label>Party</label><input name="party" required value="Bajaj Auto Ltd."></div>
+      <div><label>Item name</label><input name="desc"></div>
+      <div><label>PO No.</label><input name="po" placeholder="all"></div>
+      <div><label>PO line</label><input name="line" placeholder="all"></div>
+      <div><label>Plant</label><input name="plant" placeholder="all"></div>
+      <div><label>Old rate started from</label><input name="oldWef" type="date"></div>
+      <div><label>Amendment No.</label><input name="amd"></div>
+    </div></details>
+    <button class="primary" style="margin-top:8px">+ Add this rate</button>
+  </form>
+  <div class="msg" id="rcMsg"></div>
+  <div class="toolbar" style="margin-top:12px">
+    <input id="rcQ" placeholder="Search item or PO…">
+    <select id="rcStatus"><option value="">All</option><option value="Pending">Waiting</option><option value="Confirmed">Confirmed</option></select>
     <button class="danger" id="rcDelete">Delete (0)</button>
   </div>
-  <div class="msg" id="rcMsg"></div>
   <div class="scroll" id="rcTable" style="max-height:40vh"></div>
+  <div class="nav2"><span></span><button class="primary big" data-step="2">Next →</button></div>
 </div>
 
-<div class="card">
-  <h2>2 · Sales register / GRN files</h2>
-  <div class="sub" style="margin-bottom:12px">Choose one or many files together: GRN / payment history (.xls) and, if you have it, the sales register. These files stay in your browser.</div>
-  <div class="toolbar"><button id="slUpload">⬆ Choose files</button><button id="slClear">Clear</button><input type="file" id="slFile" multiple accept=".xlsx,.xls,.xlsm,.csv" class="hide"></div>
+<div class="card wz hide" data-s="2">
+  <h2>Upload your bills</h2>
+  <div class="sub" style="margin-bottom:14px">Choose the GRN files (.xls) from the party, and your sales file if you have it. You can select many together.</div>
+  <div class="toolbar"><button class="primary big" id="slUpload">⬆ Choose files</button><button id="slClear">Remove all</button><input type="file" id="slFile" multiple accept=".xlsx,.xls,.xlsm,.csv" class="hide"></div>
   <div class="msg" id="slMsg"></div>
+  <div class="nav2"><button data-step="1">← Back</button><button class="primary big" data-step="3">Next →</button></div>
 </div>
 
-<div class="card">
-  <h2>3 · Calculate and create notes</h2>
-  <div class="range">
-    <div><label>New rate applies by</label><select id="clBasis"><option value="grn">GRN date</option><option value="inv">Invoice date</option></select></div>
-    <div><label>Note date</label><input type="date" id="clDate"></div>
-    <div><label>Last debit note no. used</label><input type="number" min="0" id="clLastDn"></div>
-    <div><label>Last credit note no. used</label><input type="number" min="0" id="clLastCn"></div>
-    <button class="primary" id="clRun">Calculate</button>
+<div class="card wz hide" data-s="3">
+  <h2>Has the party confirmed the new rate?</h2>
+  <div class="sub" id="rcWaiting" style="margin-bottom:14px"></div>
+  <div style="max-width:260px"><label>Confirmed on</label><input type="date" id="rcConfDate"></div>
+  <div class="toolbar" style="margin-top:14px">
+    <button class="primary big" id="rcConfirm">✔ Yes, confirmed</button>
+    <button class="big" data-step="4">Not yet, just show the amount</button>
   </div>
+  <div class="msg" id="rcMsg3"></div>
+  <div class="nav2"><button data-step="2">← Back</button><span></span></div>
+</div>
+
+<div class="card wz hide" data-s="4">
+  <h2>Result</h2>
+  <details><summary>Change note date or note numbers</summary><div class="range">
+    <div><label>New rate counts from</label><select id="clBasis"><option value="grn">GRN date</option><option value="inv">Invoice date</option></select></div>
+    <div><label>Note date</label><input type="date" id="clDate"></div>
+    <div><label>Last debit note no.</label><input type="number" min="0" id="clLastDn"></div>
+    <div><label>Last credit note no.</label><input type="number" min="0" id="clLastCn"></div>
+  </div></details>
+  <button id="clRun">↻ Calculate again</button>
   <div class="msg" id="clMsg"></div>
+  <button class="primary big hide" id="clOpen">Open notes and print annexure →</button>
   <div id="clOut" class="hide">
     <div class="stats" id="clStats" style="margin-top:14px"></div>
-    <div class="toolbar"><button id="clXlsx">⬇ Download working (Excel) for party</button><div class="spacer"></div><button class="primary" id="clCreate">Create notes</button></div>
-    <div class="scroll" id="clTable"></div>
+    <div id="clTable"></div>
+    <div class="toolbar" style="margin-top:14px"><button class="big" id="clXlsx">⬇ Excel to send to party</button><div class="spacer"></div><button class="primary big" id="clCreate">Create notes</button></div>
   </div>
+  <div class="nav2"><button data-step="3">← Back</button><span></span></div>
 </div>`;
+
+function step(n) {
+  document.querySelectorAll('#p-ratechange .wz').forEach(c => c.classList.toggle('hide', c.dataset.s !== String(n)));
+  document.querySelectorAll('#p-ratechange .steps button').forEach(b => b.classList.toggle('on', b.dataset.step === String(n)));
+  if (String(n) === '4') $('clRun').click();
+}
+document.querySelectorAll('#p-ratechange [data-step]').forEach(b => b.onclick = () => step(b.dataset.step));
+$('clOpen').onclick = () => go('notes');
+step(1);
 
 /* ---------- small helpers ---------- */
 const code = v => String(v ?? '').trim().replace(/\.0+$/, '').replace(/^0+(?=\d)/, '');
@@ -81,17 +130,23 @@ const shownRates = () => {
 window.renderRates = function () {
   const list = shownRates(), top = list.slice(0, 300);
   $('rcTable').innerHTML = rates.length
-    ? table(['<input type="checkbox" id="rcAll">','Party','Item','PO / Line','Plant','Old rate','New rate','Diff.','New WEF','Status','Confirmed on','Amd.'],
-        top.map(r => [`<input type="checkbox" class="rcPick" value="${esc(r[R.key])}" ${sel.has(r[R.key]) ? 'checked' : ''}>`, esc(r[R.party]), esc(r[R.item]),
-          esc((r[R.po] || 'all') + (r[R.line] ? ' / ' + r[R.line] : '')), esc(r[R.plant] || 'all'), rate(r[R.old]), rate(r[R.neu]), rate(N(r[R.neu]) - N(r[R.old])), dmy(r[R.wef]),
-          `<span class="${r[R.status] === 'Confirmed' ? 'ok' : 'warn'}">${esc(r[R.status])}</span>`, dmy(r[R.conf]), esc(r[R.amd])]), [5,6,7])
-      + (list.length > top.length ? `<div class="sub" style="padding:8px">Showing 300 of ${list.length}. The top tick box selects all ${list.length}.</div>` : '')
-    : '<div class="empty">No rate changes yet.</div>';
+    ? table(['<input type="checkbox" id="rcAll">','Item','Old rate → New rate','From date','Status'],
+        top.map(r => [`<input type="checkbox" class="rcPick" value="${esc(r[R.key])}" ${sel.has(r[R.key]) ? 'checked' : ''}>`,
+          esc(r[R.item]) + `<br><small>${esc([r[R.desc], r[R.po] && 'PO ' + r[R.po], r[R.plant]].filter(Boolean).join(' · '))}</small>`,
+          `₹${rate(r[R.old])} → <b>₹${rate(r[R.neu])}</b> ${N(r[R.neu]) >= N(r[R.old]) ? '▲' : '▼'}`, dmy(r[R.wef]),
+          r[R.status] === 'Confirmed' ? `<span class="ok">Confirmed ${dmy(r[R.conf])}</span>` : '<span class="warn">Waiting</span>']), [])
+      + (list.length > top.length ? `<div class="sub" style="padding:8px">Showing 300 of ${list.length}. The top tick box selects all.</div>` : '')
+    : '<div class="empty">No rates added yet.</div>';
   if ($('rcAll')) $('rcAll').checked = list.length > 0 && list.every(r => sel.has(r[R.key]));
-  $('rcConfirm').textContent = `Mark confirmed (${sel.size})`;
+  const waiting = rates.filter(r => r[R.status] !== 'Confirmed'), picked = waiting.filter(r => sel.has(r[R.key]));
+  $('rcWaiting').textContent = !rates.length ? 'Add the new rate in step ① first.'
+    : !waiting.length ? 'All your rates are confirmed. Go to Result.'
+    : picked.length ? `${picked.length} ticked rate(s) will be marked confirmed.`
+    : `${waiting.length} rate(s) are waiting. "Yes" confirms all of them. If only some are confirmed, tick those in step ① first.`;
+  $('rcConfirm').disabled = !rates.length;
   $('rcDelete').textContent = `Delete (${sel.size})`;
-  $('rcConfirm').disabled = $('rcDelete').disabled = !sel.size;
-  $('rcDelete').classList.toggle('hide', session.role !== 'admin');
+  $('rcDelete').disabled = !sel.size;
+  
   if (!$('clDate').value) $('clDate').value = today();
   if (!$('rcConfDate').value) $('rcConfDate').value = today();
   $('clLastDn').value = settings.lastDn || 0; $('clLastCn').value = settings.lastCn || 0;
@@ -123,9 +178,14 @@ $('rcForm').onsubmit = async e => {
 };
 $('rcConfirm').onclick = async () => {
   const on = $('rcConfDate').value || today();
-  const list = rates.filter(r => sel.has(r[R.key])).map(r => { const c = [...r]; c[R.status] = 'Confirmed'; c[R.conf] = on; return c; });
-  try { await saveRates(list); sel.clear(); renderRates(); say('rcMsg', `${list.length} rate(s) confirmed on ${dmy(on)}.`, 'ok'); }
-  catch (e) { say('rcMsg', e.message, 'err'); }
+  const waiting = rates.filter(r => r[R.status] !== 'Confirmed'), picked = waiting.filter(r => sel.has(r[R.key]));
+  const list = (picked.length ? picked : waiting).map(r => { const c = [...r]; c[R.status] = 'Confirmed'; c[R.conf] = on; return c; });
+  if (!list.length) return step(4);
+  if (!confirm(`Mark ${list.length} rate(s) as confirmed on ${dmy(on)}?`)) return;
+  $('rcConfirm').disabled = true;
+  say('rcMsg3', 'Saving…');
+  try { await saveRates(list); sel.clear(); renderRates(); say('rcMsg3'); step(4); }
+  catch (e) { say('rcMsg3', e.message, 'err'); $('rcConfirm').disabled = false; }
 };
 $('rcDelete').onclick = async () => {
   if (!confirm(`Delete ${sel.size} rate(s)? Notes already created are not affected.`)) return;
@@ -198,7 +258,7 @@ $('rcFile').onchange = async e => {
     if (!list.length) throw new Error('No rates found. Excel needs headings: Item code, New Rate, New WEF.');
     const up = list.filter(r => r[R.neu] > r[R.old]).length, down = list.filter(r => r[R.neu] < r[R.old]).length;
     if (!confirm(`${list.length} rates found (${up} increased, ${down} reduced).\nSave them?`)) return say('rcMsg', 'Not saved.');
-    await saveRates(list); say('rcMsg', `${list.length} rates saved. Tick them and press "Mark confirmed" once the party confirms.`, 'ok');
+    await saveRates(list); say('rcMsg', `${list.length} rates saved. When the party confirms, go to step ③.`, 'ok');
   } catch (err) { say('rcMsg', err.message, 'err'); }
 };
 $('rcTemplate').onclick = () => {
@@ -323,8 +383,8 @@ function ledgerRows() {
 
 const r2 = v => Math.round((v + Number.EPSILON) * 100) / 100;
 async function calculate() {
-  if (!sales.size) throw new Error('Choose your sales / GRN files first (step 2).');
-  if (!rates.length) throw new Error('Add the rate changes first (step 1).');
+  if (!sales.size) throw new Error('Upload your bills first (step ②).');
+  if (!rates.length) throw new Error('Add the new rate first (step ①).');
   const list = [...sales.values()];
   say('clMsg', 'Starting DuckDB…'); await duck();
   say('clMsg', 'Matching invoices with rates…');
@@ -363,23 +423,26 @@ const tot = (arr, f) => r2(arr.reduce((t, x) => t + N(x[f]), 0));
 function show() {
   const {groups, lines, skip, waiting, waitN} = result;
   const side = t => groups.filter(g => g.type === t), amt = t => tot(side(t).flatMap(g => g.lines), 'total');
-  $('clStats').innerHTML = stat('₹ ' + money(amt('DN')), 'Debit (party pays us)', `${side('DN').length} notes`)
-    + stat('₹ ' + money(amt('CN')), 'Credit (we give party)', `${side('CN').length} notes`)
-    + stat('₹ ' + money(waiting), 'Waiting for confirmation', `${qty(waitN)} invoice lines, net`)
-    + stat(qty(skip.done), 'Already at new rate', 'no note needed')
-    + stat(qty(skip.grn + skip.gst + skip.rate), 'Held back', `no GRN ${skip.grn} · no GST % ${skip.gst} · no rate ${skip.rate}`);
+  const held = skip.grn + skip.gst + skip.rate;
+  $('clStats').innerHTML = stat('₹ ' + money(amt('DN')), 'Party has to pay you', `${side('DN').length} debit notes`)
+    + stat('₹ ' + money(amt('CN')), 'You have to give back', `${side('CN').length} credit notes`)
+    + (waitN ? stat('₹ ' + money(Math.abs(waiting)), waiting >= 0 ? 'Not confirmed yet: you will get' : 'Not confirmed yet: you will give', `${qty(waitN)} bill lines`) : '')
+    + (held ? stat(qty(held), 'Left out for now', `no GRN ${skip.grn} · no GST ${skip.gst} · no rate ${skip.rate}`) : '');
   $('clTable').innerHTML = groups.length
-    ? table(['Type','Item','Description','PO / Line','Plant','Invoices','Qty','Old','New','Basic','Total'],
-        groups.slice(0, 500).map(g => [g.type === 'DN' ? '<span class="ok">Debit</span>' : '<span class="warn">Credit</span>', esc(g.item), esc(g.desc), esc(g.po + ' / ' + g.line), esc(g.plant),
-          g.lines.length, qty(tot(g.lines, 'qty')), rate(g.base), rate(g.neu), money(tot(g.lines, 'basic')), money(tot(g.lines, 'total'))]), [5,6,7,8,9,10])
-      + (groups.length > 500 ? `<div class="sub" style="padding:8px">Showing 500 of ${groups.length}. All are created and downloaded.</div>` : '')
-    : '<div class="empty">Nothing new to debit or credit.</div>';
+    ? groups.slice(0, 200).map(g => {
+        const q = tot(g.lines, 'qty'), basic = tot(g.lines, 'basic'), total = tot(g.lines, 'total'), up = g.type === 'DN';
+        return `<details class="res"><summary><b>${esc(g.item)}</b> ${esc(g.desc)}<br>
+          You billed ₹${rate(g.base)}, new rate is ₹${rate(g.neu)}. ${qty(q)} pieces × ₹${rate(Math.abs(g.neu - g.base))} = ₹${money(basic)}, with GST <b>₹${money(total)}</b>
+          <span class="${up ? 'ok' : 'warn'}">${up ? 'party pays you' : 'you give back'}</span></summary>
+          <div class="scroll">${table(['Invoice','Invoice date','GRN No.','Qty','Amount with GST'], g.lines.map(l => [esc(l.inv), dmy(l.invDate), esc(l.grn), qty(l.qty), money(l.total)]), [3,4])}</div></details>`;
+      }).join('') + (groups.length > 200 ? `<div class="sub">Showing 200 of ${groups.length}. The Excel has all of them.</div>` : '')
+    : `<div class="empty">${waitN ? 'Notes can be made after the party confirms (step ③).' : 'Nothing new to debit or credit.'}</div>`;
   $('clCreate').disabled = !groups.length || session.role === 'viewer';
   $('clCreate').textContent = `Create ${groups.length} notes`;
   $('clOut').classList.remove('hide');
 }
 $('clRun').onclick = async () => {
-  $('clRun').disabled = true; $('clOut').classList.add('hide');
+  $('clRun').disabled = true; $('clOut').classList.add('hide'); $('clOpen').classList.add('hide');
   try { await load(); result = await calculate(); show(); say('clMsg'); }
   catch (e) { say('clMsg', e.message, 'err'); }
   $('clRun').disabled = false;
@@ -415,7 +478,7 @@ $('clCreate').onclick = async () => {
       made += (await api('createNotes', {date:day, lastDn, lastCn, notes:batches[i]})).created;
     }
     await load(); result = null; $('clOut').classList.add('hide'); renderRates();
-    say('clMsg', `✔ ${made} notes created. Open "Debit Notes" to print the annexures.`, 'ok');
+    say('clMsg', `✔ ${made} notes created.`, 'ok'); $('clOpen').classList.remove('hide');
   } catch (e) { say('clMsg', `${e.message}\n${made} notes were saved. Press Calculate again: saved invoices are not repeated.`, 'err'); }
 };
 })();
