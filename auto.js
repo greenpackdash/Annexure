@@ -34,11 +34,37 @@ function compute(rates, grn, claimed, amdOnly) {
     const gst = nm(g['Inv Amt']) / (q * billed) > 1.11 ? 18 : 5;
     const basic = r2(q * diff), tax = r2(basic * gst / 200);
     (diff > 0 ? debit : credit).push({inv, invDate: iso(g['Invoice Date']), grn: no, po, line, item, plant: clean(g.Plant), amd: a.amd,
-      billed, newRate: a.rate, diff, qty: q, gst, basic, cgst: tax, sgst: tax, total: r2(basic + 2 * tax)});
+      billed, grnDate: day, eff: a.eff, oldEff: a.oldEff || '', newRate: a.rate, diff, qty: q, gst, basic, cgst: tax, sgst: tax, total: r2(basic + 2 * tax)});
   });
   return {debit, credit, count};
 }
-if (typeof module !== 'undefined') { module.exports = {compute, iso, nk, nm}; return; }
+const dmy_ = d => d ? d.split('-').reverse().join('-') : '';
+/* internal: same columns as the company Working sheet, with live formulas. info(line) -> {dn, name, party} */
+function internalRows(lines, info) {
+  const rows = [['Inv. No.','GRN Status','Date','PO No.','Line. No.','Plant Code','Track','GRN No.','GRN Dt.','Customer Name','Item code','Item Name','Unit','Quantity','Pass Qty.','Qty. Diff.','Remar-3','Amd. NO.','Inv. Rate','Pass By','New rate','Diff.','Basic Amount','CGST','SGST','Total Amount','Remark','Our Debit Note']];
+  lines.forEach((l, i) => {
+    const r = i + 2, x = info(l), f = (v, fx) => ({t: 'n', v, f: fx});
+    rows.push([l.inv, 'GRN Done', dmy_(l.invDate), l.po, l.line, l.plant, l.po + l.line + l.plant + l.item, l.grn, dmy_(l.grnDate), x.party, l.item, x.name, 'Nos',
+      l.qty, l.qty, f(0, `N${r}-O${r}`), 'OK', l.amd, l.billed, r2(l.newRate - l.billed - l.diff) ? r2(l.newRate - l.diff) : '', l.newRate,
+      f(l.diff, `ROUND(U${r}-IF(T${r}="",S${r},T${r}),2)`), f(l.basic, `ROUND(O${r}*V${r},2)`), f(l.cgst, `ROUND(W${r}*${l.gst / 2}/100,2)`), f(l.sgst, `X${r}`), f(l.total, `W${r}+X${r}+Y${r}`),
+      l.diff > 0 ? 'Rate Increase' : 'Rate Reduced', x.dn]);
+  });
+  return rows;
+}
+/* for the other party: rate statement and the invoice / GRN proof */
+function partyRows(lines, info) {
+  const g = new Map();
+  lines.forEach(l => { const k = [info(l).party, l.item, l.po, l.line, l.plant, l.amd, l.billed, l.newRate, l.diff, l.gst].join('|'); if (!g.has(k)) g.set(k, []); g.get(k).push(l); });
+  const statement = [['Party','Plant','Item Code','Item Name','PO No.','Line','Old Rate','Old Rate WEF','New Rate','New Rate WEF','Rate Difference','Quantity','Basic Amount','GST %','CGST','SGST','Total Amount']];
+  g.forEach(a => {
+    const l = a[0], x = info(l), add = k => r2(a.reduce((t, y) => t + y[k], 0));
+    statement.push([x.party, l.plant, l.item, x.name, l.po, l.line, r2(l.newRate - l.diff), dmy_(l.oldEff), l.newRate, dmy_(l.eff), l.diff, add('qty'), add('basic'), l.gst, add('cgst'), add('sgst'), add('total')]);
+  });
+  const detail = [['Party','Item Code','PO No.','Line','Invoice No.','Invoice Date','GRN No.','GRN Date','Quantity','Old Rate','New Rate','Rate Difference','Basic Amount','CGST','SGST','Total Amount']];
+  lines.forEach(l => detail.push([info(l).party, l.item, l.po, l.line, l.inv, dmy_(l.invDate), l.grn, dmy_(l.grnDate), l.qty, r2(l.newRate - l.diff), l.newRate, l.diff, l.basic, l.cgst, l.sgst, l.total]));
+  return {statement, detail};
+}
+if (typeof module !== 'undefined') { module.exports = {compute, iso, nk, nm, internalRows, partyRows}; return; }
 
 /* ---------- two profiles, each with its own screen ---------- */
 document.head.insertAdjacentHTML('beforeend', `<style>
@@ -70,7 +96,8 @@ document.body.insertAdjacentHTML('beforeend', `
       <div><label>Debit note date</label><input type="date" id="aDate"></div>
     </div><br><button class="primary" id="aRun">Calculate</button><div class="msg" id="aMsg"></div></div>
     <div class="card hide" id="aResult"><h2>Step 2: check the result</h2><div class="stats" id="aStats"></div><div class="scroll" id="aTable"></div></div>
-    <div class="card hide" id="aSaveCard"><h2>Step 3: save</h2><div class="toolbar"><button class="primary" id="aSave">Save debit notes</button><button id="aCredit">Download credit note list</button></div><div class="msg" id="aSaveMsg"></div></div>
+    <div class="card hide" id="aFiles"><h2>Download Excel files</h2><div class="toolbar"><button class="primary" id="aInt">Internal working (for company)</button><button class="primary" id="aParty">Party statement (to share)</button></div></div>
+    <div class="card hide" id="aSaveCard"><h2>Step 3: save</h2><div class="toolbar"><button class="primary" id="aSave">Save debit notes</button></div><div class="msg" id="aSaveMsg"></div></div>
   </div></div>`);
 const modeKey = () => 'dn_mode_' + session.token.slice(0, 12);
 const hideBoth = () => { $('chooser').classList.add('hide'); $('rw').classList.add('hide'); };
@@ -83,7 +110,7 @@ function open_(mode) {
 $('chooser').onclick = e => { const b = e.target.closest('[data-mode]'); if (b) open_(b.dataset.mode); };
 $('rwSwitch').onclick = () => open_('');
 const oldLogout = logout;
-logout = function () { hideBoth(); pendingNotes = []; credits = []; $('aResult').classList.add('hide'); $('aSaveCard').classList.add('hide'); say('aMsg'); oldLogout(); };
+logout = function () { hideBoth(); pendingNotes = []; credits = []; $('aResult').classList.add('hide'); $('aSaveCard').classList.add('hide'); $('aFiles').classList.add('hide'); say('aMsg'); oldLogout(); };
 $('logout').onclick = logout;
 $('rwOut').onclick = () => logout();
 const oldNav = buildNav;
@@ -99,18 +126,18 @@ go = function (p) { if (p === 'switch') return open_(''); oldGo(p); };
 
 const book = async f => XLSX.read(await f.arrayBuffer(), {type: 'array'});
 const json = ws => XLSX.utils.sheet_to_json(ws, {raw: true, defval: ''});
-let credits = [], pendingNotes = [], fileName = '';
+let credits = [], pendingNotes = [], fileName = '', allLines = [], info;
 ['aGrn','aRate','aAmd','aNo','aDate'].forEach(id => $(id).onchange = () => { pendingNotes = []; credits = []; $('aResult').classList.add('hide'); $('aSaveCard').classList.add('hide'); });
 $('aRun').onclick = async () => {
   const files = [...$('aGrn').files], rf = $('aRate').files[0], first = $('aNo').value.trim().match(/^(.*?)(\d+)$/), day = $('aDate').value;
-  pendingNotes = []; credits = []; $('aResult').classList.add('hide'); $('aSaveCard').classList.add('hide'); say('aSaveMsg');
+  pendingNotes = []; credits = []; $('aResult').classList.add('hide'); $('aSaveCard').classList.add('hide'); $('aFiles').classList.add('hide'); say('aSaveMsg');
   if (!files.length || !rf || !first || !day) return say('aMsg', 'Select the GRN files and rate list, and fill the first note number (ending in digits) and date.', 'err');
   $('aRun').disabled = true; say('aMsg', 'Calculating…');
   try {
     await load(); // latest saved notes, so nothing is claimed twice
     const ws = (await book(rf)).Sheets.Rates;
     if (!ws) throw new Error('The rate file has no sheet named "Rates".');
-    const rates = json(ws).map(x => ({order: nm(x.Order), amd: nk(x['Amd No']), po: nk(x['PO No']), line: nk(x['PO Item']), item: nk(x.Material), eff: iso(x['Eff Date']), rate: nm(x['New Rate'])}))
+    const rates = json(ws).map(x => ({order: nm(x.Order), amd: nk(x['Amd No']), po: nk(x['PO No']), line: nk(x['PO Item']), item: nk(x.Material), eff: iso(x['Eff Date']), oldEff: iso(x['Old Eff Date'] || ''), rate: nm(x['New Rate'])}))
       .filter(x => x.order && x.po && x.item && x.eff && x.rate);
     if (!rates.length) throw new Error('No rates found. Columns needed: Order, Amd No, PO No, PO Item, Material, Eff Date, New Rate.');
     const grn = [];
@@ -137,13 +164,18 @@ $('aRun').onclick = async () => {
         lines: g.map(l => [dn, day, l.inv, l.invDate, l.grn, l.qty, l.diff, l.basic, l.cgst, l.sgst, 0, l.total])};
     });
     fileName = 'Rate working ' + day;
+    const dnOf = new Map();
+    pendingNotes.forEach((x, i) => [...groups.values()][i].forEach(l => dnOf.set(l, x.dn)));
+    allLines = [...out.debit, ...out.credit];
+    info = l => ({dn: dnOf.get(l) || '', name: known[l.item] ? known[l.item][S.desc] : '', party: (addr.get(l.plant) || [])[1] || 'Bajaj Auto Ltd.'});
+    $('aFiles').classList.toggle('hide', !allLines.length);
     $('aStats').innerHTML = stat(pendingNotes.length, 'Debit notes') + stat(out.debit.length, 'Invoice lines') + stat('₹ ' + money(out.debit.reduce((t, l) => t + l.total, 0)), 'Debit total')
       + stat(credits.length, 'Credit lines') + stat(out.count.done, 'Nothing to claim') + stat(out.count.passed, 'Already passed by party') + stat(out.count.noRate, 'No rate in list');
     $('aTable').innerHTML = table(['Debit Note','Item','Plant','Old rate','New rate','Diff.','Qty','Total'],
       pendingNotes.map(x => { const h = x.summary; return [esc(x.dn), esc(h[S.item]), esc(h[S.plant]), rate(h[S.invRate]), rate(h[S.newRate]), rate(h[S.diff]), qty(h[S.qty]), money(h[S.total])]; }), [3,4,5,6,7]);
     $('aResult').classList.remove('hide');
-    $('aSaveCard').classList.toggle('hide', !pendingNotes.length && !credits.length);
-    $('aSave').disabled = !pendingNotes.length; $('aCredit').classList.toggle('hide', !credits.length);
+    $('aSaveCard').classList.toggle('hide', !pendingNotes.length);
+    $('aSave').disabled = !pendingNotes.length;
     say('aMsg', 'Done. Check the result below.', 'ok');
   } catch (e) { say('aMsg', e.message, 'err'); }
   finally { $('aRun').disabled = false; }
@@ -164,9 +196,15 @@ $('aSave').onclick = async () => {
   } catch (e) { say('aSaveMsg', `${e.message}\n${done} notes saved. Press Save again; nothing will be doubled.`, 'err'); $('aSave').disabled = false; }
   $('aRun').disabled = false;
 };
-$('aCredit').onclick = () => {
+const sheet = rows => { const ws = XLSX.utils.aoa_to_sheet(rows); ws['!cols'] = rows[0].map(h => ({wch: Math.max(12, String(h).length + 2)})); return ws; };
+function download(name, sheets) {
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(credits), 'Credit notes');
-  XLSX.writeFile(wb, 'Credit_note_list.xlsx');
+  sheets.forEach(([n, rows]) => XLSX.utils.book_append_sheet(wb, sheet(rows), n));
+  XLSX.writeFile(wb, name + ' ' + $('aDate').value + '.xlsx');
+}
+$('aInt').onclick = () => download('Internal rate working', [['Working', internalRows(allLines, info)]]);
+$('aParty').onclick = () => {
+  const up = partyRows(allLines.filter(l => l.diff > 0), info), down = partyRows(allLines.filter(l => l.diff < 0), info);
+  download('Party rate difference', [['Debit statement', up.statement], ['Debit invoice GRN', up.detail], ['Credit statement', down.statement], ['Credit invoice GRN', down.detail]]);
 };
 })(this);
