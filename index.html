@@ -242,6 +242,8 @@ body.nomenu .side-head button,body.nomenu .nav{justify-content:center;padding:0;
       </div>
     </section>
 
+    <section id="p-ratechange" class="hide"></section>
+
     <section id="p-notes" class="hide">
       <div class="card">
         <h2 data-i="notes">Debit Notes (Summery)</h2>
@@ -325,6 +327,8 @@ const money = v => N(v).toLocaleString('en-IN', {minimumFractionDigits:2, maximu
 const qty = v => N(v).toLocaleString('en-IN', {maximumFractionDigits:3});
 const rate = v => N(v).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:4});
 const dmy = s => /^\d{4}-\d{2}-\d{2}$/.test(s) ? s.split('-').reverse().join('-') : String(s ?? '');
+const isCN = d => /CN/i.test(String(d));
+const signed = (rows, i) => rows.reduce((t, r) => t + (isCN(r[0]) ? -1 : 1) * N(r[i]), 0);
 const byDn = (a, b) => String(a).localeCompare(String(b), undefined, {numeric:true});
 const sum = (arr, i) => arr.reduce((t, r) => t + N(r[i]), 0);
 
@@ -333,6 +337,7 @@ const S = {dn:0,date:1,item:2,desc:3,qty:4,unit:5,invRate:6,newRate:7,diff:8,bas
 const D = {dn:0,date:1,inv:2,invDate:3,grn:4,qty:5,diff:6,basic:7,cgst:8,sgst:9,igst:10,total:11};
 
 let session = null, notes = new Map(), linesBy = new Map(), addr = new Map(), settings = {}, logs = [], trash = [], charts = {};
+let rates = [];
 let current = '', pending = null, selected = new Set(), page = 'dashboard';
 
 /* ---------- server ---------- */
@@ -394,7 +399,7 @@ async function load() {
   let j;
   try { j = await api('data'); } catch (e) { connected(false); throw e; }
   session = {...session, ...j.user};
-  settings = j.settings; logs = j.log; trash = j.trash || [];
+  settings = j.settings; logs = j.log; trash = j.trash || []; rates = j.rates || [];
   [...selected].forEach(d => { if (!j.summary.some(r => String(r[0]) === d)) selected.delete(d); });
   notes = new Map(j.summary.map(r => [String(r[0]), r]));
   linesBy = new Map();
@@ -412,9 +417,9 @@ $('refresh').onclick = async () => {
 
 /* ---------- navigation, language, theme ---------- */
 const T = {
-  en:{trash:'Recycle Bin',appTitle:'Debit Note Rate Diff — MIS',dashboard:'Dashboard',import:'Excel Import',notes:'Debit Notes (Summery)',details:'Details',annexure:'Annexure',address:'Address Master',settings:'Settings',logout:'Log out'},
-  mr:{trash:'रीसायकल बिन',appTitle:'डेबिट नोट दर फरक — MIS',dashboard:'डॅशबोर्ड',import:'Excel आयात',notes:'डेबिट नोट्स (सारांश)',details:'तपशील',annexure:'अनेक्स्चर',address:'पत्ता यादी',settings:'सेटिंग्ज',logout:'लॉग आउट'},
-  hi:{trash:'रीसायकल बिन',appTitle:'डेबिट नोट दर अंतर — MIS',dashboard:'डैशबोर्ड',import:'Excel आयात',notes:'डेबिट नोट्स (सारांश)',details:'विवरण',annexure:'एनेक्सचर',address:'पता सूची',settings:'सेटिंग्स',logout:'लॉग आउट'}
+  en:{ratechange:'Rate Change',trash:'Recycle Bin',appTitle:'Debit Note Rate Diff — MIS',dashboard:'Dashboard',import:'Excel Import',notes:'Debit Notes (Summery)',details:'Details',annexure:'Annexure',address:'Address Master',settings:'Settings',logout:'Log out'},
+  mr:{ratechange:'दर बदल',trash:'रीसायकल बिन',appTitle:'डेबिट नोट दर फरक — MIS',dashboard:'डॅशबोर्ड',import:'Excel आयात',notes:'डेबिट नोट्स (सारांश)',details:'तपशील',annexure:'अनेक्स्चर',address:'पत्ता यादी',settings:'सेटिंग्ज',logout:'लॉग आउट'},
+  hi:{ratechange:'दर परिवर्तन',trash:'रीसायकल बिन',appTitle:'डेबिट नोट दर अंतर — MIS',dashboard:'डैशबोर्ड',import:'Excel आयात',notes:'डेबिट नोट्स (सारांश)',details:'विवरण',annexure:'एनेक्सचर',address:'पता सूची',settings:'सेटिंग्स',logout:'लॉग आउट'}
 };
 const tr = k => (T[localStorage.getItem('dn_lang') || 'en'] || T.en)[k] || k;
 function applyLang() {
@@ -426,9 +431,9 @@ function setTheme(t) { document.documentElement.dataset.theme = t; localStorage.
 $('theme').onclick = () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
 
 function buildNav() {
-  const menu = [['','dashboard','layout-dashboard'],['ENTRY','import','file-spreadsheet'],['DATA','notes','list'],['','details','table'],['','trash','trash-2'],['PRINT','annexure','printer'],['SETUP','address','map-pin'],['','settings','settings']];
+  const menu = [['','dashboard','layout-dashboard'],['ENTRY','ratechange','indian-rupee'],['','import','file-spreadsheet'],['DATA','notes','list'],['','details','table'],['','trash','trash-2'],['PRINT','annexure','printer'],['SETUP','address','map-pin'],['','settings','settings']];
   $('side').innerHTML = '<div class="side-head"><button type="button" id="collapse"><i data-lucide="panel-left-close"></i><span>MENU</span></button></div><div id="navList">'
-    + menu.filter(m => !(m[1] === 'import' && session.role === 'viewer') && !(m[1] === 'trash' && session.role !== 'admin'))
+    + menu.filter(m => !((m[1] === 'import' || m[1] === 'ratechange') && session.role === 'viewer') && !(m[1] === 'trash' && session.role !== 'admin'))
       .map(([g, p, icon]) => (g ? `<div class="grp">${g}</div>` : '') + `<div class="nav" data-p="${p}" title="${tr(p)}"><i data-lucide="${icon}"></i><span data-i="${p}">${p}</span></div>`).join('')
     + '</div><div class="side-foot"><div id="sideOut"><i data-lucide="log-out"></i><span data-i="logout">Log out</span></div></div>';
   window.lucide?.createIcons();
@@ -449,7 +454,7 @@ function go(p) {
   $('side').classList.remove('open'); render(); scrollTo(0, 0);
 }
 function render() {
-  ({dashboard:renderDash, notes:renderNotes, details:renderDetails, annexure:renderAnnexure, address:renderAddress, settings:renderSettings, trash:renderTrash}[page] || (() => {}))();
+  ({ratechange:() => window.renderRates?.(), dashboard:renderDash, notes:renderNotes, details:renderDetails, annexure:renderAnnexure, address:renderAddress, settings:renderSettings, trash:renderTrash}[page] || (() => {}))();
 }
 
 const table = (heads, rows, numCols = []) => rows.length
@@ -481,25 +486,25 @@ function renderDash() {
   const all = [...notes.values()].filter(r => inDates(r[S.date], from, to));
   const lines = all.flatMap(r => linesBy.get(String(r[0])) || []);
   $('rangeText').textContent = from || to ? `Showing ${dmy(from) || 'start'} to ${dmy(to) || 'today'}` : 'Showing all debit notes';
-  $('stats').innerHTML = stat(qty(all.length), 'Debit notes', 'in selected period') + stat(qty(lines.length), 'Invoice lines')
-    + stat(qty(sum(all, S.qty)), 'Total quantity') + stat('₹ ' + money(sum(all, S.basic)), 'Basic amount')
-    + stat('₹ ' + money(sum(all, S.cgst) + sum(all, S.sgst)), 'CGST + SGST') + stat('₹ ' + money(sum(all, S.total)), 'Total amount', 'including GST')
+  $('stats').innerHTML = stat(qty(all.length), 'Debit / credit notes', 'in selected period') + stat(qty(lines.length), 'Invoice lines')
+    + stat(qty(sum(all, S.qty)), 'Total quantity') + stat('₹ ' + money(sum(all.filter(r => !isCN(r[0])), S.total)), 'Debit amount', 'including GST') + stat('₹ ' + money(sum(all.filter(r => isCN(r[0])), S.total)), 'Credit amount', 'including GST')
+    + stat('₹ ' + money(signed(all, S.total)), 'Net amount', 'debit minus credit')
     + stat(new Set(all.map(r => r[S.plant]).filter(Boolean)).size, 'Plants');
   const g = {};
   all.forEach(r => (g[r[S.plant] || '—'] ||= []).push(r));
   $('plantTable').innerHTML = table(['Plant','Notes','Quantity','Basic','Total'],
-    Object.keys(g).sort().map(p => [esc(p), g[p].length, qty(sum(g[p], S.qty)), money(sum(g[p], S.basic)), money(sum(g[p], S.total))]), [1,2,3,4]);
+    Object.keys(g).sort().map(p => [esc(p), g[p].length, qty(sum(g[p], S.qty)), money(signed(g[p], S.basic)), money(signed(g[p], S.total))]), [1,2,3,4]);
   $('logTable').innerHTML = table(['Time','User','File','Notes','Lines'], logs.map(r => r.map(esc)), [3,4]);
 
   const color = getComputedStyle(document.documentElement).getPropertyValue('--muted').trim();
   const months = {};
-  lines.forEach(l => { const k = String(l[D.invDate]).slice(0, 7); if (/^\d{4}-\d{2}$/.test(k)) months[k] = (months[k] || 0) + N(l[D.total]); });
+  lines.forEach(l => { const k = String(l[D.invDate]).slice(0, 7); if (/^\d{4}-\d{2}$/.test(k)) months[k] = (months[k] || 0) + (isCN(l[D.dn]) ? -1 : 1) * N(l[D.total]); });
   const keys = Object.keys(months).sort();
   const base = {responsive:true, maintainAspectRatio:false, plugins:{legend:{labels:{color}}}};
   chart('trend', {type:'line', data:{labels:keys.map(k => new Date(k + '-01T00:00:00').toLocaleString('en-IN', {month:'short', year:'2-digit'})),
     datasets:[{label:'Total amount (₹)', data:keys.map(k => +months[k].toFixed(2)), borderColor:'#10b981', backgroundColor:'rgba(16,185,129,.15)', fill:true, tension:.3}]},
     options:{...base, scales:{x:{ticks:{color}, grid:{color:'rgba(128,128,128,.15)'}}, y:{ticks:{color}, grid:{color:'rgba(128,128,128,.15)'}}}}});
-  const top = Object.keys(g).map(p => [p, +sum(g[p], S.total).toFixed(2)]).sort((a, b) => b[1] - a[1]);
+  const top = Object.keys(g).map(p => [p, +sum(g[p].filter(r => !isCN(r[0])), S.total).toFixed(2)]).sort((a, b) => b[1] - a[1]);
   chart('donut', {type:'doughnut', data:{labels:top.map(t => t[0]), datasets:[{data:top.map(t => t[1]), backgroundColor:['#10b981','#3b82f6','#f59e0b','#ef4444','#8b5cf6','#14b8a6','#eab308','#64748b','#ec4899','#84cc16']}]},
     options:{...base, plugins:{legend:{position:'bottom', labels:{color, boxWidth:12}}}}});
 }
@@ -597,6 +602,11 @@ $('csv').onclick = () => {
 };
 
 /* ---------- annexure ---------- */
+/* amendment number of the rate used by this note; otherwise the box on the Annexure page */
+function amdOf(h) {
+  const r = rates.find(r => r[13] && String(r[2]) === String(h[S.item]) && (!r[4] || String(r[4]) === String(h[S.po])) && (!r[5] || String(r[5]) === String(h[S.line])) && N(r[8]) === N(h[S.newRate]));
+  return r ? r[13] : $('amd').value;
+}
 function annexureHTML(dn) {
   const h = notes.get(dn), lines = linesBy.get(dn) || [];
   if (!h) return '';
@@ -609,7 +619,7 @@ function annexureHTML(dn) {
   const widths = [6,11,8.5,8.5,8,9.5,6,6,8.5,7,7,6,8];
   return `<div class="paper">
   <table>${cols(widths)}
-    <tr><td colspan="13" class="title">D E B I T - N O T E ( RATE DIFF ) DETAIL SHEET</td></tr>
+    <tr><td colspan="13" class="title">${isCN(dn) ? 'C R E D I T' : 'D E B I T'} - N O T E ( RATE DIFF ) DETAIL SHEET</td></tr>
     <tr class="b"><td colspan="4">Name &amp; Address of The Supplier</td><td colspan="4">Sold To (Billed To) Name &amp; Address</td><td colspan="4">Ship to - Name and Address</td><td rowspan="7"><span class="vert">${esc($('copy').value)}</span></td></tr>
     <tr class="b"><td colspan="4">${x(s.supplierName)}</td><td colspan="4">${x(a[5])}</td><td colspan="4">${x(a[1])}</td></tr>
     <tr><td colspan="4">${x(s.supplierAddr1)}</td><td colspan="4">${x(a[6])}</td><td colspan="4">${x(a[2])}</td></tr>
@@ -622,10 +632,10 @@ function annexureHTML(dn) {
       <td>CIN NO.</td><td>${x(s.buyerCin)}</td><td colspan="2">PAN NO.: ${x(s.buyerPan)}</td>
       <td colspan="2">CIN NO.</td><td>PAN NO.</td><td>${x(a[8])}</td></tr>
     <tr class="b"><td>${x(h[S.plant])}</td><td colspan="12"></td></tr>
-    <tr class="b"><td>PO Number:</td><td>${x(h[S.po])}</td><td>PO Line Item:</td><td>${x(h[S.line])}</td><td>Material Code:</td><td>${x(h[S.item])}</td><td>Material Des</td><td colspan="2">${x(h[S.desc])}</td><td>PO Amd No.</td><td>${x($('amd').value)}</td><td>HSN CODE:</td><td>${x(h[S.hsn])}</td></tr>
+    <tr class="b"><td>PO Number:</td><td>${x(h[S.po])}</td><td>PO Line Item:</td><td>${x(h[S.line])}</td><td>Material Code:</td><td>${x(h[S.item])}</td><td>Material Des</td><td colspan="2">${x(h[S.desc])}</td><td>PO Amd No.</td><td>${x(amdOf(h))}</td><td>HSN CODE:</td><td>${x(h[S.hsn])}</td></tr>
   </table>
   <table class="lines">${cols(widths)}
-    <thead><tr><th>Sr No</th><th>Debit Note No</th><th>Note Date</th><th>Original Invoice Ref</th><th>Original Inv. Date</th><th>GRN No</th><th>QTY</th><th>Rate Diff</th><th>Basic Amount</th><th>CGST</th><th>SGST</th><th>IGST</th><th>Total Supp Bill</th></tr></thead>
+    <thead><tr><th>Sr No</th><th>${isCN(dn) ? 'Credit' : 'Debit'} Note No</th><th>Note Date</th><th>Original Invoice Ref</th><th>Original Inv. Date</th><th>GRN No</th><th>QTY</th><th>Rate Diff</th><th>Basic Amount</th><th>CGST</th><th>SGST</th><th>IGST</th><th>Total Supp Bill</th></tr></thead>
     <tbody>${lines.map((l, i) => `<tr><td>${i + 1}</td>${row(l)}</tr>`).join('')}
       <tr class="total"><td colspan="6">Total</td><td>${+sum(lines, D.qty).toFixed(3)}</td><td></td><td>${money(sum(lines, D.basic))}</td><td>${money(sum(lines, D.cgst))}</td><td>${money(sum(lines, D.sgst))}</td><td>${money(sum(lines, D.igst))}</td><td>${money(sum(lines, D.total))}</td></tr>
     </tbody>
@@ -669,14 +679,15 @@ window.addEventListener('afterprint', () => $('printarea').innerHTML = '');
 /* ---------- Excel import: auto recognition ---------- */
 const key = v => String(v ?? '').toLowerCase().replace(/%/g, 'pct').replace(/[^a-z0-9]/g, '');
 const ALIAS = {
-  dn:['debitnote','debitnoteno','debitnotenumber','dnno'], date:['date','notedate','debitnotedate'],
+  dn:['debitnote','debitnoteno','debitnotenumber','dnno','creditnote','creditnoteno'], date:['date','notedate','debitnotedate'],
   inv:['invno','invoiceno','invoicenumber','originalinvoiceref'], invDate:['invdate','invoicedate','originalinvdate'],
   grn:['grnno','grn','grnnumber'], qty:['quantity','qty'], diff:['diff','ratediff','difference'],
   basic:['basicamount','basic','baicamount'], cgst:['cgst'], sgst:['sgst'], igst:['igst'], total:['totalamount','total','totalsuppbill'],
-  item:['itemcode','materialcode'], desc:['description','materialdes','materialdescription'], unit:['unit','uom'],
+  item:['itemcode','materialcode'], desc:['description','materialdes','materialdescription','itemname'], unit:['unit','uom'],
   invRate:['invrate','invoicerate','oldrate'], newRate:['newrate','revisedrate'], gst:['gstpct','gstrate'],
-  po:['pono','ponumber'], line:['lineitem','polineitem','poline'],
+  po:['pono','ponumber'], line:['lineitem','polineitem','poline','lineno'],
   hsn:['hsncode','hsn','debitrowcount'], plant:['plant','plantcode'],
+  partyDn:['partydebitno'],
   party:['partyname'], a1:['address1'], a2:['address2'], gstno:['gstno','gstin'], billTo:['billto'], pan:['panno','pan']
 };
 function mapHeader(row) {
@@ -694,6 +705,7 @@ function sheetType(m) {
   const has = (...f) => f.every(x => m[x] !== undefined);
   if (has('plant','party')) return 'address';
   if (has('dn','inv','grn','qty')) return 'lines';
+  if (!has('dn') && has('partyDn','inv','qty')) return 'cnlines';   // credit note working: note number is on its Summery sheet
   if (has('dn','qty') && (m.po !== undefined || m.item !== undefined)) return 'summary';
   return '';
 }
@@ -705,6 +717,8 @@ function num(v) {
 }
 function date(v, date1904) {
   if (typeof v === 'number' && v > 20000 && v < 80000) return new Date(Math.round((v - 25569 + (date1904 ? 1462 : 0)) * 864e5)).toISOString().slice(0, 10);
+  const ymd = text(v).match(/^(20\d\d)(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])$/);      // SAP files: 20260401
+  if (ymd) return `${ymd[1]}-${ymd[2]}-${ymd[3]}`;
   const s = text(v), m = s.match(/^(\d{1,2})[-./](\d{1,2})[-./](\d{2}|\d{4})$/);
   if (m) return `${m[3].length === 2 ? '20' + m[3] : m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;
   return s;
@@ -713,6 +727,8 @@ function date(v, date1904) {
 function parseWorkbook(wb) {
   const d1904 = !!wb.Workbook?.WBProps?.date1904;
   const sumM = new Map(), lineM = new Map(), addrM = new Map(), found = [], badRows = [];
+  const metaM = new Map(), cnOf = new Map(), cnLines = [];
+  const cnKey = (partyDn, item, po, line, plant, a, b) => [partyDn, item, po, line, plant, N(a).toFixed(2), N(b).toFixed(2)].map(text).join('|');
   wb.SheetNames.forEach(name => {
     if (/annexure/i.test(name)) return;           // Annexure is output, never input
     const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], {header:1, raw:true, defval:'', blankrows:true});
@@ -727,8 +743,8 @@ function parseWorkbook(wb) {
         if (p && text(g('party'))) { addrM.set(p, [p, text(g('party')), text(g('a1')), text(g('a2')), text(g('gstno')), text(g('billTo')), text(g('b1')), text(g('b2')), text(g('pan'))]); count++; }
         return;
       }
-      const dn = text(g('dn'));
-      if (!dn || /total/i.test(dn)) return;
+      const dn = type === 'cnlines' ? text(g('partyDn')) : text(g('dn'));
+      if (!dn || /total/i.test(dn) || (type === 'cnlines' && !text(g('inv')))) return;
       if (/^#/.test(dn) || r.some(c => /^#(N\/A|REF!|VALUE!|DIV\/0!|NAME\?)$/.test(text(c)))) { badRows.push(`${name} row ${hi + idx + 2}`); }
       const q = num(g('qty'));
       if (q === '') { badRows.push(`${name} row ${hi + idx + 2} (no quantity)`); return; }
@@ -740,17 +756,32 @@ function parseWorkbook(wb) {
       let cgst = num(g('cgst')); if (cgst === '') cgst = igst ? 0 : +(basic * g_ / 200).toFixed(4);
       let sgst = num(g('sgst')); if (sgst === '') sgst = igst ? 0 : +(basic * g_ / 200).toFixed(4);
       let total = num(g('total')); if (total === '') total = +(basic + cgst + sgst + igst).toFixed(4);
-      if (type === 'lines') {
+      /* credit notes are kept as positive amounts; the CN number marks them as credit */
+      let q2 = q;
+      if (/CN/i.test(dn) || type === 'cnlines') { [diff, basic, cgst, sgst, igst, total] = [diff, basic, cgst, sgst, igst, total].map(v => Math.abs(N(v))); q2 = Math.abs(q); }
+      const rates_ = [num(g('invRate')), num(g('newRate'))];
+      if (type === 'cnlines') {
+        cnLines.push({k:cnKey(dn, g('item'), g('po'), g('line'), g('plant'), ...rates_), where:`${name} row ${hi + idx + 2}`,
+          row:['', '', text(g('inv')), date(g(m.invDate === undefined ? 'date' : 'invDate'), d1904), text(g('grn')), q2, diff, basic, cgst, sgst, igst, total]});
+      } else if (type === 'lines') {
+        if (!metaM.has(dn)) metaM.set(dn, {[S.item]:text(g('item')), [S.desc]:text(g('desc')), [S.unit]:text(g('unit')), [S.invRate]:rates_[0], [S.newRate]:rates_[1], [S.po]:text(g('po')), [S.line]:text(g('line')), [S.plant]:text(g('plant'))});
         if (!lineM.has(dn)) lineM.set(dn, []);
         lineM.get(dn).push([dn, date(g('date'), d1904), text(g('inv')), date(g('invDate'), d1904), text(g('grn')), q, diff, basic, cgst, sgst, igst, total]);
       } else {
+        if (text(g('partyDn'))) cnOf.set(cnKey(g('partyDn'), g('item'), g('po'), g('line'), g('plant'), ...rates_), dn);
         sumM.set(dn, [dn, date(g('date'), d1904), text(g('item')), text(g('desc')), q, text(g('unit')), num(g('invRate')), num(g('newRate')), diff, basic, cgst, sgst, total, g_, text(g('po')), text(g('line')), text(g('hsn')), text(g('plant')), text(g('inv'))]);
       }
       count++;
     });
-    found.push(`${name} → ${type === 'lines' ? 'Details' : type === 'summary' ? 'Summery' : 'Address'} (${count} rows)`);
+    found.push(`${name} → ${type === 'cnlines' ? 'Credit details' : type === 'lines' ? 'Details' : type === 'summary' ? 'Summery' : 'Address'} (${count} rows)`);
   });
-  return {sumM, lineM, addrM, found, badRows};
+  cnLines.forEach(c => {
+    const no = cnOf.get(c.k);
+    if (!no) return badRows.push(`${c.where} (no credit note number in Summery)`);
+    if (!lineM.has(no)) lineM.set(no, []);
+    lineM.get(no).push([no, sumM.get(no)[S.date], ...c.row.slice(2)]);
+  });
+  return {sumM, lineM, addrM, found, badRows, metaM};
 }
 
 function buildImport(p) {
@@ -764,6 +795,7 @@ function buildImport(p) {
       h[S.qty] = +sum(lines, D.qty).toFixed(3); h[S.basic] = +sum(lines, D.basic).toFixed(4);
       h[S.cgst] = +sum(lines, D.cgst).toFixed(4); h[S.sgst] = +sum(lines, D.sgst).toFixed(4); h[S.total] = +sum(lines, D.total).toFixed(4);
     }
+    if (!p.sumM.has(dn) && lines.length) Object.entries(p.metaM.get(dn) || {}).forEach(([i, v]) => { if (v !== '' && !h[i]) h[i] = v; });
     const issues = [];
     if (!lines.length && !linesBy.has(dn)) issues.push('no invoice lines');
     if (!h[S.plant] || !h[S.po]) issues.push('plant / PO missing');
@@ -906,6 +938,7 @@ showSetup();
 try { session = JSON.parse(sessionStorage.getItem('dn_session')); } catch (e) {}
 if (session && apiUrl()) enter().catch(e => say('loginMsg', e.message, 'err'));
 </script>
+<script src="ratechange.js"></script>
 <script src="auto.js"></script>
 </body>
 </html>
