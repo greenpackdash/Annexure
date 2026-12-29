@@ -297,7 +297,7 @@ body.nomenu .side-head button,body.nomenu .nav{justify-content:center;padding:0;
         <form id="userForm" class="grid">
           <div><label>Username</label><input name="username" required></div>
           <div><label>Name</label><input name="name"></div>
-          <div><label>Role</label><select name="role"><option value="user">user (import + print)</option><option value="viewer">viewer (view + print)</option><option value="admin">admin</option></select></div>
+          <div><label>Role</label><select name="role"><option value="user">user (import + print)</option><option value="viewer">viewer (view + print)</option><option value="rate">rate working (rate change + annexure)</option><option value="admin">admin</option></select></div>
           <div><label>Password</label><input name="password" type="password" required minlength="6" autocomplete="new-password"></div>
           <div style="align-self:end"><button class="primary">Create / Reset</button></div>
         </form>
@@ -389,7 +389,7 @@ $('logout').onclick = logout;
 async function enter() {
   await load();
   $('login').classList.add('hide'); $('app').classList.remove('hide');
-  buildNav(); go('dashboard');
+  buildNav(); go(session.role === 'rate' ? 'ratechange' : 'dashboard');
 }
 function connected(ok) {
   $('conn').classList.toggle('bad', !ok);
@@ -430,10 +430,12 @@ $('lang').onchange = e => { localStorage.setItem('dn_lang', e.target.value); app
 function setTheme(t) { document.documentElement.dataset.theme = t; localStorage.setItem('dn_theme', t); if (session && page === 'dashboard' && notes.size) renderDash(); }
 $('theme').onclick = () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
 
+/* the Rate Working profile has its own short menu; other profiles do not see Rate Change */
+const RATE_PAGES = ['ratechange','notes','details','annexure','address','settings'];
 function buildNav() {
   const menu = [['','dashboard','layout-dashboard'],['ENTRY','ratechange','indian-rupee'],['','import','file-spreadsheet'],['DATA','notes','list'],['','details','table'],['','trash','trash-2'],['PRINT','annexure','printer'],['SETUP','address','map-pin'],['','settings','settings']];
   $('side').innerHTML = '<div class="side-head"><button type="button" id="collapse"><i data-lucide="panel-left-close"></i><span>MENU</span></button></div><div id="navList">'
-    + menu.filter(m => !((m[1] === 'import' || m[1] === 'ratechange') && session.role === 'viewer') && !(m[1] === 'trash' && session.role !== 'admin'))
+    + menu.filter(m => session.role === 'rate' ? RATE_PAGES.includes(m[1]) : m[1] !== 'ratechange' && !(m[1] === 'import' && session.role === 'viewer') && !(m[1] === 'trash' && session.role !== 'admin'))
       .map(([g, p, icon]) => (g ? `<div class="grp">${g}</div>` : '') + `<div class="nav" data-p="${p}" title="${tr(p)}"><i data-lucide="${icon}"></i><span data-i="${p}">${p}</span></div>`).join('')
     + '</div><div class="side-foot"><div id="sideOut"><i data-lucide="log-out"></i><span data-i="logout">Log out</span></div></div>';
   window.lucide?.createIcons();
